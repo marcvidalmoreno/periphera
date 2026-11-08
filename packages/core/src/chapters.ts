@@ -11,7 +11,8 @@
  *
  * Rule: consecutive reads/writes form ONE activity chapter. Anything a human
  * would call a milestone (plan, test run, question, error, finish) closes it
- * and gets its own chapter. A ticked plan step closes the chapter and names it.
+ * and gets its own chapter. A ticked plan step closes the chapter and is
+ * attached to it (`step`), instead of costing a line of its own.
  */
 import type { PeripheraEvent } from './events.js';
 
@@ -31,6 +32,8 @@ export interface Chapter {
   endTs: string;
   filesRead: string[];
   filesWritten: string[];
+  /** The plan step this chapter completed, if any. Shown as a quiet suffix. */
+  step?: string;
 }
 
 /** The folder a path lives in, e.g. "src/components/Form.vue" → "src/components". */
@@ -90,7 +93,7 @@ export function chaptersFor(events: readonly PeripheraEvent[], agentId: string):
   const closeActivity = (stepText?: string) => {
     if (!open) return;
     open.title = activityTitle(open.filesRead, open.filesWritten);
-    if (stepText) open.title += ` · step "${stepText}"`;
+    if (stepText) open.step = stepText;
     // Keep the agent's own "now" sentences as the expandable detail.
     open.detail = [...new Set(nowLines)];
     chapters.push(open);
@@ -143,7 +146,9 @@ export function chaptersFor(events: readonly PeripheraEvent[], agentId: string):
 
       case 'plan.step_ticked': {
         const text = planText.get(e.payload.stepId) ?? e.payload.stepId;
+        const last = chapters.at(-1);
         if (open) closeActivity(text);
+        else if (last && !last.step && last.kind !== 'plan') last.step = text;
         else chapters.push(start(e, 'plan', `Finished step "${text}"`));
         break;
       }

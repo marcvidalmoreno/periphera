@@ -21,7 +21,7 @@ describe('chaptersFor', () => {
     expect(ch.map((c) => c.title)).toEqual(['Explored src/auth: 14 files read, 0 changed']);
   });
 
-  it('closes an activity chapter when a plan step is ticked, and names it', () => {
+  it('closes an activity chapter when a plan step is ticked, and attaches the step', () => {
     const ch = chaptersFor(
       stamp([
         spawn(),
@@ -39,9 +39,26 @@ describe('chaptersFor', () => {
     );
     expect(ch.map((c) => c.title)).toEqual([
       'Proposed a plan: 1 step',
-      'Edited src/utils: 1 file changed, 1 read · step "Add validator"',
+      'Edited src/utils: 1 file changed, 1 read',
     ]);
+    expect(ch[1]!.step).toBe('Add validator');
     expect(ch[1]!.detail).toEqual(['Add isEmail()']);
+  });
+
+  it('attaches a step ticked after a milestone to that milestone, not a new line', () => {
+    const ch = chaptersFor(
+      stamp([
+        spawn(),
+        ev('plan.proposed', { steps: [{ id: 's1', text: 'Test it' }] }),
+        ev('test.ran', { passed: 3, failed: 0, summary: 'ok' }),
+        ev('plan.step_ticked', { stepId: 's1' }),
+      ]),
+      A,
+    );
+    expect(ch.map((c) => [c.title, c.step])).toEqual([
+      ['Proposed a plan: 1 step', undefined],
+      ['Tests: 3 passed, 0 failed', 'Test it'],
+    ]);
   });
 
   it('gives milestones their own chapter with a tone', () => {
