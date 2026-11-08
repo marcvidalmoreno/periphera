@@ -4,7 +4,7 @@
  *
  *   scrubbed to a checkpoint   that step: its intent, file, diff, and
  *                              Revert step… / Revert file… (preview first)
- *   at "now"                   each task's changes, in one line
+ *   at "now"                   each task's changes in one line, and Land…
  *   after an undo              one quiet line saying what happened, with
  *                              Restore (a revert is a checkpoint too)
  *
@@ -19,6 +19,7 @@ import { computed, ref, watch } from 'vue';
 import { isLive, lastUndoableStep, liveSteps, taskIsRunning, type CheckpointView } from '@periphera/core';
 import DiffView from './DiffView.vue';
 import RevertPreview from './RevertPreview.vue';
+import LandDialog from './LandDialog.vue';
 import { api, type RevertPreview as Preview } from '../api';
 import { useLog } from '../stores/log';
 
@@ -40,9 +41,18 @@ const tasks = computed(() =>
   log.tasks.map((t) => {
     const steps = liveSteps(log.state, t.id);
     const files = new Set(steps.flatMap((s) => s.files));
-    return { task: t, steps: steps.length, files: files.size, running: taskIsRunning(log.state, t.id) };
+    const lands = Object.values(log.state.lands).filter((l) => l.taskId === t.id && l.status !== 'requested');
+    return { task: t, steps: steps.length, files: files.size, running: taskIsRunning(log.state, t.id), land: lands.at(-1) };
   }),
 );
+
+// ── Land: the only way out ──────────────────────────────────────────────────
+
+const landTaskId = ref<string | null>(null);
+function landed(r: { branch: string; commit: string }) {
+  landTaskId.value = null;
+  notice.value = { text: `Landed on ${r.branch} as ${r.commit.slice(0, 7)}.` };
+}
 
 // ── Revert, with a preview first ────────────────────────────────────────────
 
@@ -195,6 +205,17 @@ defineExpose({ undoLast });
             {{ t.steps }} {{ t.steps === 1 ? 'step' : 'steps' }} · {{ t.files }} {{ t.files === 1 ? 'file' : 'files' }} changed
             <template v-if="t.running"> · still working</template>
           </span>
+          <span v-if="t.land?.status === 'applied'" class="landed">Landed on {{ t.land.branch }} · {{ t.land.commit?.slice(0, 7) }}</span>
+          <span v-else-if="t.land?.status === 'refused'" class="muted">Last land refused: {{ t.land.reason }}</span>
+          <button
+            class="btn land-btn"
+            type="button"
+            :disabled="t.running || !t.steps"
+            :title="t.running ? 'Land waits until the agent stops' : !t.steps ? 'Nothing to land' : 'Take these changes out of the sandbox'"
+            @click="landTaskId = t.task.id"
+          >
+            Land…
+          </button>
         </li>
       </ul>
       <p class="hint muted">
@@ -202,6 +223,7 @@ defineExpose({ undoLast });
         <kbd>u</kbd> undoes the last step.
       </p>
     </template>
+    <LandDialog :task-id="landTaskId" @close="landTaskId = null" @landed="landed" />
   </section>
 </template>
 
@@ -295,6 +317,15 @@ defineExpose({ undoLast });
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-1);
+}
+.land-btn {
+  justify-self: start;
+  margin-top: var(--space-1);
+}
+.landed {
+  font-size: var(--text-xs);
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--good);
 }
 .task .muted {
   font-size: var(--text-xs);
