@@ -5,3 +5,4 @@ export * from './reduce.js';
 export * from './chapters.js';
 export * from './text-change.js';
 export * from './mock-script.js';
+export * from './dependencies.js';

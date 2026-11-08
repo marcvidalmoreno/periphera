@@ -40,6 +40,39 @@ function lines(text: string | null): string[] {
 }
 
 /**
+ * Which lines a change added and removed (by content), using the longest
+ * common subsequence. The dependency analysis compares these between steps.
+ */
+export function diffLines(before: string | null, after: string | null): { added: string[]; removed: string[] } {
+  const a = lines(before);
+  const b = lines(after);
+  // Full table so we can walk back through it; demo files are small.
+  const t: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      t[i]![j] = a[i] === b[j] ? t[i + 1]![j + 1]! + 1 : Math.max(t[i + 1]![j]!, t[i]![j + 1]!);
+    }
+  }
+  const added: string[] = [];
+  const removed: string[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+    } else if (t[i + 1]![j]! >= t[i]![j + 1]!) {
+      removed.push(a[i++]!);
+    } else {
+      added.push(b[j++]!);
+    }
+  }
+  while (i < a.length) removed.push(a[i++]!);
+  while (j < b.length) added.push(b[j++]!);
+  return { added, removed };
+}
+
+/**
  * Lines added/removed, like `git diff --stat`. Uses the longest common
  * subsequence of lines; fine for the small files agents touch in the demo.
  */
