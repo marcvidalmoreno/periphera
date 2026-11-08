@@ -72,6 +72,20 @@ describe('playScript', () => {
     expect(slept).toEqual([50]);
   });
 
+  it('plays a conditional step only when the earlier answer matches', async () => {
+    const branching = [
+      '{"script":"b","title":"B"}',
+      '{"do":"spawn","agent":"a1","name":"B","model":"m","color":"agent-1"}',
+      '{"do":"ask","agent":"a1","id":"q","text":"?","options":["yes","no"],"recommended":"yes","cost":"low"}',
+      '{"do":"notice","agent":"a1","if":{"q":"q","is":"yes"},"text":"went yes"}',
+      '{"do":"notice","agent":"a1","if":{"q":"q","is":"no"},"text":"went no"}',
+    ].join('\n');
+    const { ctx, emitted } = fakeContext('no');
+    await playScript(parseScript(branching), ctx, { speed: 0 });
+    const notices = emitted.filter((e) => e.type === 'rule.notice').map((e) => e.payload);
+    expect(notices).toEqual([{ text: 'went no' }]);
+  });
+
   it('stops when aborted', async () => {
     const { ctx, emitted } = fakeContext();
     await playScript(parseScript(SCRIPT), ctx, { speed: 0, signal: { aborted: true } });

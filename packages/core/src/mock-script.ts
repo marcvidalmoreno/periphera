@@ -14,13 +14,23 @@
  *
  * `after` is a delay in milliseconds since the previous step. Relative delays
  * let you insert a line without renumbering the rest of the file.
+ *
+ * `if` makes a step depend on an earlier answer, so the mock stays honest
+ * when you pick the non-recommended option:
+ *
+ *     {"do":"write","agent":"a1","if":{"q":"plus","is":"No, reject it"},...}
  */
 import { z } from 'zod';
 import { AGENT_COLOR_TOKENS, AGENT_STATES, CONFIDENCES, COSTS } from './domain.js';
 import type { EventType, PayloadOf } from './events.js';
 import type { TextChange } from './text-change.js';
 
-const base = { after: z.number().nonnegative().default(0), agent: z.string().min(1) };
+const base = {
+  after: z.number().nonnegative().default(0),
+  agent: z.string().min(1),
+  /** Only play this step if an earlier question got this answer: {"q":"q1","is":"Yes"}. */
+  if: z.object({ q: z.string(), is: z.string() }).optional(),
+};
 
 export const scriptStepSchema = z.discriminatedUnion('do', [
   z.object({
@@ -170,6 +180,7 @@ function toChange(step: Extract<ScriptStep, { do: 'write' }>): TextChange {
 export async function playScript(script: MockScript, ctx: ScriptContext, opts: PlayOptions): Promise<void> {
   const agents = new Map<string, string>(); // script alias → real agent id
   const planIds = new Map<string, string[]>(); // agent id → step ids
+  const answers = new Map<string, string>(); // script-local question id → answer
 
   const idFor = (alias: string): string => {
     const id = agents.get(alias);
@@ -179,6 +190,7 @@ export async function playScript(script: MockScript, ctx: ScriptContext, opts: P
 
   for (const step of script.steps) {
     if (opts.signal?.aborted) return;
+    if (step.if && answers.get(step.if.q) !== step.if.is) continue;
     if (step.after > 0 && opts.speed > 0) await ctx.sleep(step.after * opts.speed);
     if (opts.signal?.aborted) return;
 
@@ -241,6 +253,7 @@ export async function playScript(script: MockScript, ctx: ScriptContext, opts: P
           timeoutSec: step.timeoutSec,
         });
         if (opts.signal?.aborted) return;
+        answers.set(step.id, answer);
         ctx.emit(agentId, 'agent.state_changed', { to: 'working' });
         ctx.emit(agentId, 'agent.now_changed', { now: `Continuing with "${answer}"` });
         break;
