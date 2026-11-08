@@ -52,3 +52,56 @@ All four views are fed by the **same live run**, so the comparison is fair.
 ### What's next
 
 Phase 2 (undo): a checkpoint for every write, the time river with scrubbing, revert by step and by file, and Land as the only door out. It goes into the hybrid layout.
+
+---
+
+## Phase 2: undo (2026-11-08)
+
+### What we set out to prove
+
+Delegating to an agent feels safe only if taking its work back is cheap. Phase 2 tests one promise: **every change can be undone in one move, and the app tells you what else would go with it before it goes.**
+
+The acceptance test from the brief: revert step 3 of a run, and see which later steps depend on it *before* anything is applied.
+
+### What it looks like
+
+![The main screen in the hybrid layout, after a run](journal/phase2-main.png)
+
+*The hybrid layout from /lab, now the main screen. Who on the left, where in the centre, what changed on the right, when along the bottom. Each dot on the river is one step: one write by the agent, with a checkpoint before it.*
+
+![Scrubbed back to step 3, with the revert preview open](journal/phase2-revert-preview.png)
+
+*Scrubbed back to step 3. The centre shows the code as it was, inside a tinted frame. The right panel lists what would go: step 3, plus steps 4 and 5, which use the name step 3 adds. The river rings the same two dots, so you also see when they happened. Nothing has changed yet.*
+
+![After the revert](journal/phase2-reverted.png)
+
+*After "Revert all 3": the three dots are struck through, a ↶ mark records the revert, and one quiet line offers Restore.*
+
+![Land, the only way out](journal/phase2-land.png)
+
+*Land is the only modal in the app. It lists what leaves the sandbox and says, before the click, which choice can't be undone.*
+
+### What we tried, and what it taught us
+
+- **What is a "step"?** Marc chose one agent write over one plan step. A plan step like "use it in the signup and login forms" can hold five writes in two files, so undoing it would throw away good work along with the bad. Plan steps still show, as faint bands behind the dots: the river shows both levels at once.
+- **Text alone lies about dependencies.** As plain text, reverting step 3 merges cleanly: no conflict, no warning. The result is a form that uses a name that no longer exists. So the app reads names too ("step 4 uses `emailMessage`"), and it labels that reason *inferred*, because it comes from reading code, not from a fact. A change to the same lines is labelled *verified*. Principle 6 ("confidence is visible") ended up in the undo dialog, not only in diff hunks.
+- **The past must not hide the present.** The first idea was to take the whole screen back in time while scrubbing. But then a question waiting on you would vanish from the rail. Only the centre goes back now, inside a tinted frame with a banner: inside the frame is *then*, outside is *now*. That's common region doing the work of a legend.
+- **The map must not move.** In the first build, the banner was shorter than the header it replaced, so the map re-laid itself out when you started scrubbing: same files, different places. Spatial memory is the reason the map exists, so the header now keeps one height.
+- **Time as order, not duration.** On a clock scale, a burst of writes in a fraction of a second becomes one blob you can't click, and a two-minute wait for you squeezes everything else into a corner. The river spaces events evenly: it shows the order of what happened, which is what you need when you scrub.
+- **Undo is itself undoable.** A revert is just another checkpoint, so Restore needs no special case: it reverts the revert. That made `u` safe to act on at once, with no dialog.
+
+### Principles: confirmed, bent, open
+
+- **Confirmed: "undo before action".** Every write has a checkpoint before it, on a hidden ref that no branch list shows. Tests check that the agent's worktree and every branch are left untouched.
+- **Confirmed: "one log, many views", now with time travel.** Scrubbing doesn't have its own data. It is the same projection, folded only up to that checkpoint.
+- **Confirmed: interruptions are priced, for the human too.** The handshake's error-cost rule decided the shape of each control:
+  - `u` takes back the last step: nothing later depends on it, and it can be restored. Low cost, so act and say so.
+  - Reverting a step that others depend on: medium cost, so show a preview first.
+  - Land leaves the sandbox: high cost. It gets a modal and a plain sentence about what can't be undone.
+- **Confirmed: "say it before it runs".** The Land dialog marks a new branch as reversible, and an existing branch as something Periphera can't take back.
+- **Bent: honest liveness.** Reverts wait until the task's agent stops. An agent that keeps writing on top of a revert it doesn't know about would quietly undo it. That honesty costs some immediacy. Phase 3 can tell the agent about the revert and lift the wait.
+- **Open:** the map still paints a file as "written" after its steps are taken back. It shows history, not the current state. Phase 4 (the map) should decide whether reverted work fades.
+
+### What's next
+
+Phase 3 (the handshake engine): `handshake.yaml`, the cost scorer, hard gates, the question inbox in the right column (where questions finally leave the rail rows), rule notices, confidence chips on hunks, and the real Agent SDK behind a flag. The open question from Phase 1 stays on its list: with two agents waiting, should only the top-ranked question pulse?

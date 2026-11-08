@@ -2,11 +2,11 @@
 
 A calm supervision surface for coding agents: you see what each agent is doing, you answer the few questions that need a human, and every fact comes from one append-only event log. A portfolio piece and a research playground for human–AI symbiosis. The why is in [docs/CONCEPT.md](docs/CONCEPT.md) and the contract is in [docs/BRIEF.md](docs/BRIEF.md).
 
-**Status:** Phase 1 (walking skeleton) and the `/lab` variants. Runs use a **MockAgent** only, so no tokens are spent.
+**Status:** Phase 2 (undo) on top of Phase 1 (walking skeleton) and the `/lab` variants. Runs use a **MockAgent** only, so no tokens are spent.
 
 ## Run it
 
-You need Node 22.13 or newer (for the built-in `node:sqlite`), git and pnpm (`npm i -g pnpm`).
+You need Node 22.13 or newer (for the built-in `node:sqlite`), git 2.38 or newer (Land uses `git merge-tree --write-tree`) and pnpm (`npm i -g pnpm`).
 
 ```bash
 pnpm i
@@ -15,7 +15,8 @@ pnpm dev
 
 Then open <http://localhost:5173>. The server runs on port 4317 and Vite on 5173 (Vite proxies `/api`).
 
-- **Main screen** `/`: start a run, watch the rail, answer questions (keys `1`/`2`), open an agent's activity.
+- **Main screen** `/` (the hybrid layout chosen in `/lab`): start a run, watch the rail, answer questions (keys `1`/`2`), open an agent's activity.
+- **Undo:** every agent write leaves a checkpoint. Scrub the time river with `[` and `]` (or click a dot; `Esc` for now), revert a step or a whole file (the app lists the later steps that depend on it first), or press `u` to undo the last step. **Land…** is the only way out of the sandbox, into a branch you pick.
 - **Lab** `/lab/a`, `/lab/b`, `/lab/c`, `/lab/hybrid`: four rough layouts fed by the same stream.
 
 ```bash
@@ -34,9 +35,9 @@ The first time you run the end-to-end tests, Playwright needs its browser: `npx 
 3. The **server** (Hono) appends events and streams them over **SSE**, replaying from `Last-Event-ID`.
 4. The **browser** folds the same stream with the same `reduce()`. A reload replays the log, so the state rebuilds exactly.
 5. User commands (start, answer, review) are **appended as events** before anything reacts to them.
-6. The **orchestrator** turns a command into a session, tasks and runs: one **detached git worktree per task**, inside a throwaway copy of `demo/sample-app`.
+6. The **orchestrator** turns a command into a session, tasks and runs: one **detached git worktree per task**, inside a throwaway copy of `demo/sample-app`. Every agent write is snapshotted as a **checkpoint** on a hidden ref (`refs/handshake/<task>/<n>`), never on a branch.
 7. Runtimes implement one interface (`AgentRuntime`) and only see a host: `emit`, `ask`, `spawnAgent`, `fs`.
-8. **SandboxFs** is the only way to write. It refuses paths outside the worktree, links that lead out, `.git` internals and `.env*` files.
+8. **SandboxFs** is the only way to write. It refuses paths outside the worktree, links that lead out, `.git` internals and `.env*` files. **Revert** is a 3-way merge per file (all or nothing) and becomes a checkpoint too; **Land** is one commit on a branch you pick.
 9. The **MockAgent** replays recorded scripts (`apps/server/mock-scripts/*.jsonl`) through that same host, so files really change and questions really wait.
 10. Phase 3 adds a Claude Agent SDK runtime behind the same interface, gated by the handshake engine in a `PreToolUse` hook.
 
@@ -49,6 +50,13 @@ The git history is written as a tutorial: `git log --reverse` reads top to botto
 3. [apps/server/src/orchestrator.ts](apps/server/src/orchestrator.ts): commands become runs
 4. [apps/web/src/stores/log.ts](apps/web/src/stores/log.ts): the browser's copy of the log
 5. [apps/web/src/components/AgentRow.vue](apps/web/src/components/AgentRow.vue): the "who" region
+
+Phase 2 (undo) continues the story:
+
+6. [apps/server/src/checkpoints.ts](apps/server/src/checkpoints.ts) and [history.ts](apps/server/src/history.ts): snapshots on hidden refs
+7. [packages/core/src/dependencies.ts](packages/core/src/dependencies.ts): which later steps depend on a step
+8. [apps/server/src/undo.ts](apps/server/src/undo.ts) and [land.ts](apps/server/src/land.ts): revert, restore and land
+9. [apps/web/src/components/TimeRiver.vue](apps/web/src/components/TimeRiver.vue) and [RevertPreview.vue](apps/web/src/components/RevertPreview.vue): the "when" region and the revert preview
 
 ## Record a new mock script
 
