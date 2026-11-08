@@ -62,6 +62,11 @@ export class Workspace {
       },
     });
     await git(repo, 'init', '-q', '-b', 'main');
+    // Files on disk must be byte-identical to the checkpoints, or undo would
+    // compare CRLF with LF. A global core.autocrlf=true (common on Windows)
+    // would otherwise convert on checkout. This setting is local to the
+    // throwaway repo and its worktrees.
+    await git(repo, 'config', 'core.autocrlf', 'false');
     await git(repo, 'add', '-A');
     await git(repo, 'commit', '-q', '-m', 'Baseline: demo app as the agents found it');
     return repo;
