@@ -8,7 +8,7 @@
  *   - .git internals (history is the server's business, not the agent's)
  *   - secrets: any file whose name starts with .env
  */
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { applyChange, diffStat, type TextChange } from '@periphera/core';
@@ -106,5 +106,13 @@ export class SandboxFs {
     }
     await writeFile(abs, after, 'utf8');
     return diffStat(before, after);
+  }
+
+  /**
+   * Delete a file (a revert taking back a file the agent created). Same
+   * checks as a write: only inside the worktree, never .git or secrets.
+   */
+  async remove(requested: string): Promise<void> {
+    await rm(this.resolve(requested), { force: true });
   }
 }

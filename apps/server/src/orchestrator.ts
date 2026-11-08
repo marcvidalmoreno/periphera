@@ -15,6 +15,7 @@ import path from 'node:path';
 import { AGENT_COLOR_TOKENS, agentsInOrder, type Mode, type QuestionSpec } from '@periphera/core';
 import type { EventLog, LiveProjection } from './event-log.js';
 import { TaskHistory } from './history.js';
+import { Undo } from './undo.js';
 import { SandboxFs } from './sandbox-fs.js';
 import { loadScript } from './runtime/mock-agent.js';
 import type { AgentRuntime, RuntimeHost } from './runtime/types.js';
@@ -79,10 +80,13 @@ export class Orchestrator {
   readonly scenarios: Scenario[];
   /** Checkpoints per task: every write, revert and restore is snapshotted here. */
   readonly history: TaskHistory;
+  /** Revert by step and by file (see undo.ts). */
+  readonly undo: Undo;
 
   constructor(private readonly deps: OrchestratorDeps) {
     this.scenarios = deps.scenarios ?? SCENARIOS;
     this.history = new TaskHistory(deps);
+    this.undo = new Undo({ ...deps, history: this.history });
   }
 
   /** Start every script of a scenario in one new session, each in its own task + worktree. */

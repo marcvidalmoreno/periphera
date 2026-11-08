@@ -71,25 +71,28 @@ export class TaskHistory {
 
   /** Snapshot the worktree as the task's next checkpoint, and say so in the log. */
   record(taskId: string, spec: RecordSpec): Promise<CheckpointView> {
-    return this.serial(taskId, async () => {
-      const { state } = this.deps.projection;
-      const previous = latestCheckpoint(state, taskId);
-      if (!previous) throw new Error(`Task ${taskId} has no baseline checkpoint`);
-      const n = checkpointsOf(state, taskId).length;
-      const { ref, commit } = await this.git.snapshot(this.paths(taskId).worktree, taskId, n, previous.commit, spec.label);
-      const checkpointId = newCheckpointId();
-      this.append(taskId, spec.agentId, {
-        checkpointId,
-        n,
-        ref,
-        commit,
-        kind: spec.kind,
-        stepId: spec.stepId,
-        label: spec.label,
-        files: spec.files,
-      });
-      return this.deps.projection.state.checkpoints[checkpointId]!;
+    return this.serial(taskId, () => this.recordNow(taskId, spec));
+  }
+
+  /** record() for a caller already running inside serial() for this task (a revert). */
+  async recordNow(taskId: string, spec: RecordSpec): Promise<CheckpointView> {
+    const { state } = this.deps.projection;
+    const previous = latestCheckpoint(state, taskId);
+    if (!previous) throw new Error(`Task ${taskId} has no baseline checkpoint`);
+    const n = checkpointsOf(state, taskId).length;
+    const { ref, commit } = await this.git.snapshot(this.paths(taskId).worktree, taskId, n, previous.commit, spec.label);
+    const checkpointId = newCheckpointId();
+    this.append(taskId, spec.agentId, {
+      checkpointId,
+      n,
+      ref,
+      commit,
+      kind: spec.kind,
+      stepId: spec.stepId,
+      label: spec.label,
+      files: spec.files,
     });
+    return this.deps.projection.state.checkpoints[checkpointId]!;
   }
 
   /** The checkpoint just before this one (n - 1): the state to go back to. */

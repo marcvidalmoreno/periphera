@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { agentsInOrder, chaptersFor, checkpointsOf } from '@periphera/core';
+import { agentsInOrder, chaptersFor, checkpointsOf, liveSteps } from '@periphera/core';
 import { openDatabase } from './db.js';
 import { EventLog, LiveProjection } from './event-log.js';
 import { Orchestrator, SCENARIOS } from './orchestrator.js';
@@ -85,6 +85,36 @@ describe('bundled mock scripts', () => {
     const validate = readFileSync(path.join(o.root, task.worktreePath, 'src/utils/validate.ts'), 'utf8');
     // The file really reflects the answer that was chosen.
     expect(validate.includes('[^\\s@+]+@')).toBe(pick === 1);
+  });
+
+  it('email script: step 3 lists steps 4 and 5 as dependents, and taking them back restores the form', async () => {
+    const o = setup();
+    roots.push(o.root);
+    await runAnswering(o, 'single', 0);
+    const taskId = Object.keys(o.projection.state.tasks)[0]!;
+    const steps = liveSteps(o.projection.state, taskId);
+    expect(steps).toHaveLength(8);
+    const step3 = steps[2]!;
+    expect(step3.label).toBe('Compute the email message next to the name message');
+
+    const p = await o.orchestrator.undo.preview(taskId, 'step', step3.id);
+    expect(p.dependents.map((d) => [d.step, d.sentence])).toEqual([
+      [4, 'uses emailMessage'],
+      [5, 'uses emailMessage'],
+    ]);
+    // As text, step 3 alone would take back cleanly; only the name check catches the breakage.
+    expect(p.applies).toEqual({ withDependents: true, alone: true });
+
+    await o.orchestrator.undo.revert(taskId, 'step', step3.id, [step3.id, ...p.dependents.map((d) => d.id)]);
+    const task = o.projection.state.tasks[taskId]!;
+    const form = readFileSync(path.join(o.root, task.worktreePath, 'src/components/SignupForm.vue'), 'utf8');
+    expect(form).not.toContain('emailMessage');
+    expect(form).toContain("import { emailError } from '../utils/validate';"); // step 2 stays
+
+    // Step 1 (the validator itself) underpins everything still live after it
+    // (steps 3, 4 and 5 were taken back just above).
+    const p1 = await o.orchestrator.undo.preview(taskId, 'step', steps[0]!.id);
+    expect(p1.dependents.map((d) => d.step)).toEqual([2, 6, 7, 8]);
   });
 
   it('every scenario refers only to scripts that exist', async () => {

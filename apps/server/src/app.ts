@@ -10,6 +10,12 @@
  *   POST /api/scenarios/:id/start start a mock run
  *   POST /api/questions/:id/answer   { answer }
  *   POST /api/agents/:id/review   mark finished work as reviewed
+ *
+ *   Undo (Phase 2)
+ *   GET  /api/tasks/:id/revert-preview?scope=step|file&target=…
+ *                                 what would go, and which later steps depend on it
+ *   POST /api/tasks/:id/revert    { scope, target, checkpointIds }
+ *   GET  /api/checkpoints/:id/diff   one step's diff, for the step card
  */
 import path from 'node:path';
 import { Hono } from 'hono';
@@ -17,6 +23,7 @@ import { streamSSE } from 'hono/streaming';
 import { EventValidationError, type PeripheraEvent } from '@periphera/core';
 import type { EventLog, LiveProjection } from './event-log.js';
 import type { Orchestrator } from './orchestrator.js';
+import { UndoError, type RevertScope } from './undo.js';
 import { readTree } from './workspace.js';
 
 export interface AppDeps {
@@ -39,6 +46,9 @@ export function createApp(deps: AppDeps): Hono {
 
   app.onError((err, c) => {
     if (err instanceof EventValidationError) return c.json({ error: err.message, issues: err.issues }, 400);
+    if (err instanceof UndoError) {
+      return c.json({ error: err.message }, err.code === 'not_found' ? 404 : err.code === 'busy' ? 409 : 400);
+    }
     console.error(err);
     return c.json({ error: err.message }, 500);
   });
@@ -111,6 +121,30 @@ export function createApp(deps: AppDeps): Hono {
       ? c.json({ ok: true })
       : c.json({ error: 'Agent is not waiting for review' }, 409),
   );
+
+  // ── Undo ──────────────────────────────────────────────────────────────────
+
+  const scopeOf = (value: unknown): RevertScope | null => (value === 'step' || value === 'file' ? value : null);
+
+  app.get('/api/tasks/:id/revert-preview', async (c) => {
+    const scope = scopeOf(c.req.query('scope'));
+    const target = c.req.query('target');
+    if (!scope || !target) return c.json({ error: 'scope (step|file) and target are required' }, 400);
+    return c.json(await orchestrator.undo.preview(c.req.param('id'), scope, target));
+  });
+
+  app.post('/api/tasks/:id/revert', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { scope?: unknown; target?: unknown; checkpointIds?: unknown };
+    const scope = scopeOf(body.scope);
+    const ids = Array.isArray(body.checkpointIds) ? body.checkpointIds.filter((x): x is string => typeof x === 'string') : [];
+    if (!scope || typeof body.target !== 'string' || !ids.length) {
+      return c.json({ error: 'scope, target and checkpointIds are required' }, 400);
+    }
+    const result = await orchestrator.undo.revert(c.req.param('id'), scope, body.target, ids);
+    return c.json(result, result.status === 'applied' ? 200 : 409);
+  });
+
+  app.get('/api/checkpoints/:id/diff', async (c) => c.json({ diff: await orchestrator.undo.diff(c.req.param('id')) }));
 
   app.get('/api/sessions/:id/tree', async (c) => {
     const session = projection.state.sessions[c.req.param('id')];
