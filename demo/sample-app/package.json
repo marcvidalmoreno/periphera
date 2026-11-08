@@ -1,0 +1,19 @@
+{
+  "name": "sample-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A tiny Vue app that Periphera's agents work on. It is a template: the server copies it into a throwaway repo per session. Not part of the pnpm workspace on purpose.",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "vite": "^7.0.0",
+    "vitest": "^4.0.0"
+  }
+}
