@@ -92,9 +92,9 @@ describe('chaptersFor', () => {
       stamp([
         spawn(),
         ask('q1'),
-        ev('question.answered', { questionId: 'q1', answer: 'real' }, undefined),
+        ev('question.answered', { questionId: 'q1', answer: 'real' }, null),
         ask('q2'),
-        ev('question.defaulted', { questionId: 'q2', answer: 'mock' }, undefined),
+        ev('question.defaulted', { questionId: 'q2', answer: 'mock' }, null),
       ]),
       A,
     );

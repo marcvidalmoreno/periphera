@@ -14,6 +14,7 @@ import { z } from 'zod';
 import {
   AGENT_COLOR_TOKENS,
   AGENT_STATES,
+  CHECKPOINT_KINDS,
   CONFIDENCES,
   COSTS,
   DECISIONS,
@@ -100,17 +101,47 @@ export const payloadSchemas = {
   }),
 
   // Undo (Phase 2)
+  /**
+   * A snapshot of the task's worktree, stored as a commit on a hidden ref
+   * (refs/handshake/<task>/<n>), never on a branch. n = 0 is the baseline
+   * ("as the agent found it"); every agent write adds one, and so does every
+   * revert. So checkpoint n-1 is always the state just before step n.
+   */
   'checkpoint.created': z.object({
     checkpointId: z.string(),
+    n: z.number().int().nonnegative(),
     ref: z.string(),
+    commit: z.string(),
+    kind: z.enum(CHECKPOINT_KINDS),
+    /** The plan step that was open when the write happened. */
     stepId: z.string().optional(),
     label: z.string(),
     files: z.array(z.string()),
   }),
-  'revert.requested': z.object({ scope: z.string(), target: z.string() }),
-  'revert.applied': z.object({ scope: z.string(), target: z.string(), checkpointId: z.string() }),
-  'land.requested': z.object({ branch: z.string() }),
-  'land.applied': z.object({ branch: z.string(), commit: z.string() }),
+  /**
+   * The human asked to take steps back. `checkpointIds` is the full set that
+   * will be reverted: the target plus the later steps that depend on it, as
+   * the human confirmed them. A file revert targets every step on that file.
+   */
+  'revert.requested': z.object({
+    revertId: z.string(),
+    scope: z.enum(['step', 'file']),
+    target: z.string(),
+    checkpointIds: z.array(z.string()).min(1),
+  }),
+  /** Done: the worktree is back, and the new state is checkpoint `checkpointId`. */
+  'revert.applied': z.object({ revertId: z.string(), checkpointId: z.string() }),
+  /** Nothing was written (for example, the text no longer merges cleanly). */
+  'revert.refused': z.object({ revertId: z.string(), reason: z.string() }),
+  /** Land: the only way out of the sandbox, always a human click. */
+  'land.requested': z.object({
+    landId: z.string(),
+    branch: z.string(),
+    newBranch: z.boolean(),
+    checkpointId: z.string(),
+  }),
+  'land.applied': z.object({ landId: z.string(), branch: z.string(), commit: z.string() }),
+  'land.refused': z.object({ landId: z.string(), reason: z.string(), files: z.array(z.string()).default([]) }),
 
   // Questions: the only thing that asks for the human's attention
   'question.asked': z.object({

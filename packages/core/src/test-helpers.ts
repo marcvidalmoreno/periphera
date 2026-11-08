@@ -32,7 +32,7 @@ export function spawn(agentId = A, name = 'Validator'): NewEvent {
   };
 }
 
-/** Shorthand for an event from agent A (or another agent, or the human: undefined). */
-export function ev(type: NewEvent['type'], payload: unknown, agentId: string | undefined = A): NewEvent {
-  return { type, sessionId: S, taskId: T, agentId, payload } as NewEvent;
+/** Shorthand for an event from agent A (or another agent, or the human: null). */
+export function ev(type: NewEvent['type'], payload: unknown, agentId: string | null = A): NewEvent {
+  return { type, sessionId: S, taskId: T, agentId: agentId ?? undefined, payload } as NewEvent;
 }

@@ -91,7 +91,7 @@ describe('reduce', () => {
   it('counts review debt and clears it when reviewed', () => {
     const done = stamp([spawn(), ev('agent.state_changed', { to: 'done_unreviewed' })]);
     expect(reviewDebt(project(done))).toBe(1);
-    const reviewed = [...done, ...stamp([ev('review.marked', { agentId: A }, undefined)], 3)];
+    const reviewed = [...done, ...stamp([ev('review.marked', { agentId: A }, null)], 3)];
     expect(project(reviewed).agents[A]!.state).toBe('done');
     expect(reviewDebt(project(reviewed))).toBe(0);
   });

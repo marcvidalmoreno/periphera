@@ -12,7 +12,7 @@
  *   - Total: an unknown or out-of-order event must not throw; it is ignored.
  *   - Immutable at the top level, so Vue/Pinia can detect changes cheaply.
  */
-import type { AgentColorToken, AgentRole, AgentState, Cost, Mode } from './domain.js';
+import type { AgentColorToken, AgentRole, AgentState, CheckpointKind, Cost, Mode } from './domain.js';
 import type { PeripheraEvent } from './events.js';
 
 export interface SessionView {
@@ -88,6 +88,52 @@ export interface RunView {
   outcome?: 'done' | 'failed' | 'cancelled';
 }
 
+/** A snapshot on a hidden ref. A "step" is a checkpoint of kind `write`. */
+export interface CheckpointView {
+  id: string;
+  taskId: string;
+  /** Who made it: the agent for a write; nobody (the human) for a revert or the baseline. */
+  agentId?: string;
+  n: number;
+  ref: string;
+  commit: string;
+  kind: CheckpointKind;
+  /** 1-based number among the task's writes ("step 3 of 8"); undefined for other kinds. */
+  step?: number;
+  stepId?: string;
+  label: string;
+  files: string[];
+  seq: number;
+  ts: string;
+  /** Set when a later revert took this change back. Read liveness with isLive(). */
+  revertedBy?: string;
+  /** For a revert checkpoint: the checkpoints it took back. */
+  reverts?: string[];
+}
+
+export interface RevertView {
+  id: string;
+  taskId: string;
+  scope: 'step' | 'file';
+  target: string;
+  checkpointIds: string[];
+  status: 'requested' | 'applied' | 'refused';
+  checkpointId?: string;
+  reason?: string;
+}
+
+export interface LandView {
+  id: string;
+  taskId: string;
+  branch: string;
+  newBranch: boolean;
+  checkpointId: string;
+  status: 'requested' | 'applied' | 'refused';
+  commit?: string;
+  reason?: string;
+  files?: string[];
+}
+
 export interface ProjectionState {
   /** Seq of the last event folded in. Lets a client resume a stream. */
   lastSeq: number;
@@ -98,6 +144,11 @@ export interface ProjectionState {
   /** Agent ids in spawn order: the rail keeps a stable order (spatial memory). */
   agentOrder: string[];
   questions: Record<string, QuestionView>;
+  checkpoints: Record<string, CheckpointView>;
+  /** Checkpoint ids per task, oldest first (index = n). */
+  taskCheckpoints: Record<string, string[]>;
+  reverts: Record<string, RevertView>;
+  lands: Record<string, LandView>;
 }
 
 export function initialState(): ProjectionState {
@@ -109,6 +160,10 @@ export function initialState(): ProjectionState {
     agents: {},
     agentOrder: [],
     questions: {},
+    checkpoints: {},
+    taskCheckpoints: {},
+    reverts: {},
+    lands: {},
   };
 }
 
@@ -293,9 +348,85 @@ function apply(state: ProjectionState, e: PeripheraEvent): ProjectionState {
         a.state === 'done_unreviewed' ? { state: 'done', stateSince: e.ts } : {},
       );
 
+    case 'checkpoint.created': {
+      if (!e.taskId || state.checkpoints[e.payload.checkpointId]) return state;
+      const ids = state.taskCheckpoints[e.taskId] ?? [];
+      const p = e.payload;
+      const writesSoFar = ids.filter((id) => state.checkpoints[id]?.kind === 'write').length;
+      const cp: CheckpointView = {
+        id: p.checkpointId,
+        taskId: e.taskId,
+        agentId: e.agentId,
+        n: p.n,
+        ref: p.ref,
+        commit: p.commit,
+        kind: p.kind,
+        step: p.kind === 'write' ? writesSoFar + 1 : undefined,
+        stepId: p.stepId,
+        label: p.label,
+        files: p.files,
+        seq: e.seq,
+        ts: e.ts,
+      };
+      return {
+        ...state,
+        checkpoints: { ...state.checkpoints, [cp.id]: cp },
+        taskCheckpoints: { ...state.taskCheckpoints, [e.taskId]: [...ids, cp.id] },
+      };
+    }
+
+    case 'revert.requested': {
+      if (!e.taskId) return state;
+      const { revertId, ...rest } = e.payload;
+      const r: RevertView = { id: revertId, taskId: e.taskId, ...rest, status: 'requested' };
+      return { ...state, reverts: { ...state.reverts, [r.id]: r } };
+    }
+
+    case 'revert.applied': {
+      const r = state.reverts[e.payload.revertId];
+      const made = state.checkpoints[e.payload.checkpointId];
+      if (!r || r.status !== 'requested' || !made) return state;
+      // The new checkpoint remembers what it took back, and each change taken
+      // back remembers who did it. Restoring = reverting the revert checkpoint.
+      const checkpoints = { ...state.checkpoints, [made.id]: { ...made, reverts: r.checkpointIds } };
+      for (const id of r.checkpointIds) {
+        const c = checkpoints[id];
+        if (c) checkpoints[id] = { ...c, revertedBy: made.id };
+      }
+      return {
+        ...state,
+        checkpoints,
+        reverts: { ...state.reverts, [r.id]: { ...r, status: 'applied', checkpointId: made.id } },
+      };
+    }
+
+    case 'revert.refused': {
+      const r = state.reverts[e.payload.revertId];
+      if (!r || r.status !== 'requested') return state;
+      return { ...state, reverts: { ...state.reverts, [r.id]: { ...r, status: 'refused', reason: e.payload.reason } } };
+    }
+
+    case 'land.requested': {
+      if (!e.taskId) return state;
+      const { landId, ...rest } = e.payload;
+      const l: LandView = { id: landId, taskId: e.taskId, ...rest, status: 'requested' };
+      return { ...state, lands: { ...state.lands, [l.id]: l } };
+    }
+
+    case 'land.applied':
+    case 'land.refused': {
+      const l = state.lands[e.payload.landId];
+      if (!l || l.status !== 'requested') return state;
+      const next: LandView =
+        e.type === 'land.applied'
+          ? { ...l, status: 'applied', commit: e.payload.commit }
+          : { ...l, status: 'refused', reason: e.payload.reason, files: e.payload.files };
+      return { ...state, lands: { ...state.lands, [l.id]: next } };
+    }
+
     default:
-      // Events from later phases (checkpoints, scoring, land…) are kept in the
-      // log but do not change Phase-1 screens yet.
+      // Events from later phases (scoring, mode changes…) are kept in the log
+      // but do not change today's screens yet.
       return state;
   }
 }
@@ -326,4 +457,70 @@ export function reviewDebt(state: ProjectionState): number {
 
 function costRank(c: Cost): number {
   return c === 'high' ? 2 : c === 'medium' ? 1 : 0;
+}
+
+// ── Undo selectors (Phase 2) ────────────────────────────────────────────────
+
+/** A task's checkpoints, oldest first. */
+export function checkpointsOf(state: ProjectionState, taskId: string): CheckpointView[] {
+  return (state.taskCheckpoints[taskId] ?? [])
+    .map((id) => state.checkpoints[id])
+    .filter((c): c is CheckpointView => !!c);
+}
+
+/**
+ * Is this checkpoint's change still in the worktree? It is, unless a revert
+ * took it back and that revert was not itself taken back (a "restore").
+ */
+export function isLive(state: ProjectionState, checkpointId: string): boolean {
+  let id: string | undefined = checkpointId;
+  let live = true;
+  // Walk the chain: reverted, restored, reverted again… each hop flips.
+  for (let hops = 0; id && hops < 100; hops++) {
+    const by: string | undefined = state.checkpoints[id]?.revertedBy;
+    if (!by) break;
+    live = !live;
+    id = by;
+  }
+  return live;
+}
+
+/** The steps (agent writes) still in the worktree, oldest first. */
+export function liveSteps(state: ProjectionState, taskId: string): CheckpointView[] {
+  return checkpointsOf(state, taskId).filter((c) => c.kind === 'write' && isLive(state, c.id));
+}
+
+/** The newest checkpoint of a task: what Land would take out. */
+export function latestCheckpoint(state: ProjectionState, taskId: string): CheckpointView | undefined {
+  return checkpointsOf(state, taskId).at(-1);
+}
+
+/** Is an agent still running in this task? Reverts and Land wait for it. */
+export function taskIsRunning(state: ProjectionState, taskId: string): boolean {
+  return Object.values(state.runs).some((r) => r.taskId === taskId && !r.finishedAt);
+}
+
+/**
+ * What `u` undoes: the newest live agent step across these tasks, skipping
+ * tasks that are still running. A last step has no later dependents, so it
+ * can be taken back at once.
+ */
+export function lastUndoableStep(state: ProjectionState, taskIds: string[]): CheckpointView | undefined {
+  let best: CheckpointView | undefined;
+  for (const taskId of taskIds) {
+    if (taskIsRunning(state, taskId)) continue;
+    const last = liveSteps(state, taskId).at(-1);
+    if (last && (!best || last.seq > best.seq)) best = last;
+  }
+  return best;
+}
+
+/** The state as it was right after event `seq`. Scrubbing is the log, cut short. */
+export function projectUntil(events: readonly PeripheraEvent[], seq: number): ProjectionState {
+  let state = initialState();
+  for (const e of events) {
+    if (e.seq > seq) break;
+    state = reduce(state, e);
+  }
+  return state;
 }

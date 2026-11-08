@@ -53,6 +53,13 @@ export const MODE_LABEL: Record<Mode, string> = {
 
 export type AgentRole = 'lead' | 'worker';
 
+/**
+ * What made a checkpoint (Phase 2). A "step" in the UI is one `write`
+ * checkpoint: one agent write, labelled with its intent.
+ */
+export const CHECKPOINT_KINDS = ['baseline', 'write', 'revert'] as const;
+export type CheckpointKind = (typeof CHECKPOINT_KINDS)[number];
+
 /** Five categorical agent colours; the web app maps each token to a CSS variable. */
 export const AGENT_COLOR_TOKENS = ['agent-1', 'agent-2', 'agent-3', 'agent-4', 'agent-5'] as const;
 export type AgentColorToken = (typeof AGENT_COLOR_TOKENS)[number];
