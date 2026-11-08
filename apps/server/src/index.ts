@@ -21,7 +21,8 @@ const projectRoot = path.resolve(here, '../../..');
 const dataDir = path.resolve(projectRoot, process.env.PERIPHERA_DATA_DIR ?? '.periphera');
 const scriptsDir = path.resolve(here, '../mock-scripts');
 const templateDir = path.resolve(projectRoot, 'demo/sample-app');
-const port = Number(process.env.PORT ?? 4317);
+// Not plain PORT: tools that launch "pnpm dev" often set PORT for the web app.
+const port = Number(process.env.PERIPHERA_PORT ?? 4317);
 const defaultSpeed = Number(process.env.PERIPHERA_SPEED ?? 1);
 
 const log = new EventLog(openDatabase(path.join(dataDir, 'periphera.db')));

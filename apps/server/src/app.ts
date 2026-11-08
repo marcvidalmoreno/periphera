@@ -73,6 +73,10 @@ export function createApp(deps: AppDeps): Hono {
         clearInterval(heartbeat);
         wake?.();
       });
+      // Send a first chunk right away. Proxies (Vite's dev proxy included)
+      // hold back the response headers until a body chunk arrives, so with an
+      // empty log the browser would wait forever for the stream to "open".
+      await stream.write(': connected\n\n');
       while (!stream.aborted) {
         const e = queue.shift();
         if (e) {
