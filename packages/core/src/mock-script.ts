@@ -265,6 +265,9 @@ export async function playScript(script: MockScript, ctx: ScriptContext, opts: P
         ctx.emit(agentId, 'error.flagged', { message: step.message, undo: step.undo });
         break;
       case 'finish':
+        // The "now" sentence becomes the outcome, so a glance at a finished
+        // row says what was achieved, not the last thing it was doing.
+        if (step.reason) ctx.emit(agentId, 'agent.now_changed', { now: step.reason });
         ctx.emit(agentId, 'agent.state_changed', {
           to: step.outcome === 'done' ? 'done_unreviewed' : 'blocked',
           reason: step.reason,
