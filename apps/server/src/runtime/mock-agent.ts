@@ -46,7 +46,7 @@ export class MockAgent implements AgentRuntime {
     const ctx: ScriptContext = {
       spawnAgent: (alias, spec) => host.spawnAgent(alias, spec),
       emit: (agentId, type, payload) => host.emit(agentId, type, payload),
-      writeFile: (_agentId, p, change) => host.fs.apply(p, change),
+      writeFile: (agentId, p, change, meta) => host.writeFile(agentId, p, change, meta),
       ask: (agentId, q) => host.ask(agentId, q),
       sleep: (ms) => abortableSleep(ms, host.signal),
       questionId: (id) => `${host.runId}-${id}`,

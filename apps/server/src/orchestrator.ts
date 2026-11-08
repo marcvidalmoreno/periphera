@@ -1,7 +1,8 @@
 /**
  * The orchestrator turns human commands into runs, and runs into events.
  *
- *   startScenario()  session.created → task.created (+ worktree) → run.started
+ *   startScenario()  session.created → task.created (+ worktree, checkpoint 0)
+ *                    → run.started
  *                    → the runtime plays → run.finished
  *   answer()         question.answered, then wakes the waiting agent
  *   (timeout)        question.defaulted (shown as a one-line notice)
@@ -13,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { AGENT_COLOR_TOKENS, agentsInOrder, type Mode, type QuestionSpec } from '@periphera/core';
 import type { EventLog, LiveProjection } from './event-log.js';
+import { TaskHistory } from './history.js';
 import { SandboxFs } from './sandbox-fs.js';
 import { loadScript } from './runtime/mock-agent.js';
 import type { AgentRuntime, RuntimeHost } from './runtime/types.js';
@@ -75,9 +77,12 @@ export class Orchestrator {
   private readonly active = new Set<Promise<void>>();
 
   readonly scenarios: Scenario[];
+  /** Checkpoints per task: every write, revert and restore is snapshotted here. */
+  readonly history: TaskHistory;
 
   constructor(private readonly deps: OrchestratorDeps) {
     this.scenarios = deps.scenarios ?? SCENARIOS;
+    this.history = new TaskHistory(deps);
   }
 
   /** Start every script of a scenario in one new session, each in its own task + worktree. */
@@ -113,6 +118,7 @@ export class Orchestrator {
           mode: this.deps.defaultMode ?? 'big_stuff',
         },
       });
+      await this.history.baseline(taskId);
       const runId = newId('run');
       log.append({
         type: 'run.started',
@@ -131,13 +137,36 @@ export class Orchestrator {
     const controller = new AbortController();
     this.controllers.add(controller);
     const spawned: string[] = [];
+    const fs = new SandboxFs(r.worktreePath);
 
     const host: RuntimeHost = {
       sessionId: r.sessionId,
       taskId: r.taskId,
       runId: r.runId,
-      fs: new SandboxFs(r.worktreePath),
+      fs,
       signal: controller.signal,
+      // One write path: write, record, checkpoint. The checkpoint before
+      // this write already exists (the previous one), so every change can be
+      // taken back (principle 4: undo before action).
+      writeFile: async (agentId, requested, change, meta) => {
+        const stat = await fs.apply(requested, change);
+        const file = fs.relative(requested);
+        log.append({
+          type: 'file.written',
+          sessionId: r.sessionId,
+          taskId: r.taskId,
+          agentId,
+          payload: { path: file, ...stat, ...meta },
+        });
+        const agent = this.deps.projection.state.agents[agentId];
+        await this.history.record(r.taskId, {
+          kind: 'write',
+          agentId,
+          label: meta.intent ?? `Wrote ${file}`,
+          files: [file],
+          stepId: agent?.plan.find((s) => !s.done)?.id,
+        });
+      },
       spawnAgent: (_alias, spec) => {
         const agentId = newId('agt');
         log.append({

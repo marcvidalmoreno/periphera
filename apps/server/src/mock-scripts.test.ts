@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { agentsInOrder, chaptersFor } from '@periphera/core';
+import { agentsInOrder, chaptersFor, checkpointsOf } from '@periphera/core';
 import { openDatabase } from './db.js';
 import { EventLog, LiveProjection } from './event-log.js';
 import { Orchestrator, SCENARIOS } from './orchestrator.js';
@@ -73,6 +73,12 @@ describe('bundled mock scripts', () => {
     // Chapters stay few (a calm drawer, not a raw log): about 40 events
     // per agent collapse into at most 14 lines.
     for (const a of agents) expect(chaptersFor(o.log.since(0), a.id).length).toBeLessThanOrEqual(14);
+    // Every write left a checkpoint (principle 4), on top of each task's baseline.
+    const events = o.log.since(0);
+    for (const t of Object.values(state.tasks)) {
+      const writes = events.filter((e) => e.taskId === t.id && e.type === 'file.written').length;
+      expect(checkpointsOf(state, t.id).map((c) => c.kind)).toEqual(['baseline', ...Array(writes).fill('write')]);
+    }
 
     const validator = agents.find((a) => a.name === 'Validator')!;
     const task = state.tasks[validator.taskId]!;

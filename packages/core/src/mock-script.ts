@@ -150,12 +150,21 @@ export interface QuestionSpec {
   timeoutSec?: number;
 }
 
+/** What a write is for: shown on the step, and used as the checkpoint label. */
+export interface WriteMeta {
+  intent?: string;
+  confidence?: (typeof CONFIDENCES)[number];
+}
+
 /** What the player needs from its host. The server implements it for real. */
 export interface ScriptContext {
   spawnAgent(alias: string, spec: { name: string; role: 'lead' | 'worker'; model: string; colorToken: (typeof AGENT_COLOR_TOKENS)[number] }): string;
   emit<T extends EventType>(agentId: string, type: T, payload: PayloadOf<T>): void;
-  /** Apply a change inside the sandbox; returns the diff stat. May throw. */
-  writeFile(agentId: string, path: string, change: TextChange): Promise<{ linesAdded: number; linesRemoved: number }>;
+  /**
+   * Apply a change inside the sandbox. The host records it (file.written)
+   * and checkpoints it, so a runtime can't forget either. May throw.
+   */
+  writeFile(agentId: string, path: string, change: TextChange, meta: WriteMeta): Promise<void>;
   /** Emits question.asked and resolves when answered or defaulted. */
   ask(agentId: string, question: QuestionSpec): Promise<{ answer: string; defaulted: boolean }>;
   sleep(ms: number): Promise<void>;
@@ -229,13 +238,7 @@ export async function playScript(script: MockScript, ctx: ScriptContext, opts: P
         ctx.emit(agentId, 'file.read', { path: step.path });
         break;
       case 'write': {
-        const stat = await ctx.writeFile(agentId, step.path, toChange(step));
-        ctx.emit(agentId, 'file.written', {
-          path: step.path,
-          ...stat,
-          intent: step.intent,
-          confidence: step.confidence,
-        });
+        await ctx.writeFile(agentId, step.path, toChange(step), { intent: step.intent, confidence: step.confidence });
         break;
       }
       case 'test':

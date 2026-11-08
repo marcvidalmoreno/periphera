@@ -21,7 +21,8 @@ function fakeContext(answer = 'yes') {
   const ctx: ScriptContext = {
     spawnAgent: (alias) => `real-${alias}`,
     emit: (_id, type, payload) => void emitted.push({ type, payload }),
-    writeFile: async () => ({ linesAdded: 1, linesRemoved: 0 }),
+    // The host records each write (the server also checkpoints it).
+    writeFile: async (_id, path, _change, meta) => void emitted.push({ type: 'file.written', payload: { path, ...meta } }),
     ask: async (_id, q) => {
       emitted.push({ type: 'question.asked', payload: q });
       return { answer, defaulted: false };

@@ -10,7 +10,7 @@
  *   .periphera/worktrees/<task>/      the only place an agent may write
  *
  * Worktrees are created with --detach, so no branch is created anywhere.
- * Phase 2 will store checkpoints as hidden refs (refs/handshake/<task>/<n>).
+ * Checkpoints are hidden refs (refs/handshake/<task>/<n>): see checkpoints.ts.
  */
 import { execFile } from 'node:child_process';
 import { cp, mkdir, readdir, readFile, stat } from 'node:fs/promises';
@@ -27,8 +27,20 @@ const EXCLUDED = new Set(['node_modules', '.git', 'dist']);
 const isSecret = (name: string) => name.toLowerCase().startsWith('.env');
 
 export async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await run('git', ['-C', cwd, ...DEMO_GIT_IDENTITY, ...args], { windowsHide: true });
-  return stdout.trim();
+  return (await gitRaw(cwd, args)).trim();
+}
+
+/**
+ * git with options: extra environment (a temporary index, for example), and
+ * the output untrimmed (file contents keep their final newline).
+ */
+export async function gitRaw(cwd: string, args: string[], opts: { env?: Record<string, string> } = {}): Promise<string> {
+  const { stdout } = await run('git', ['-C', cwd, ...DEMO_GIT_IDENTITY, ...args], {
+    windowsHide: true,
+    maxBuffer: 16 * 1024 * 1024,
+    env: opts.env ? { ...process.env, ...opts.env } : undefined,
+  });
+  return stdout;
 }
 
 export interface TreeNode {

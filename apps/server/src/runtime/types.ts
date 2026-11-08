@@ -6,7 +6,7 @@
  * implementation (MockAgent). Phase 3 adds a Claude Agent SDK runtime behind
  * the same interface, gated by the handshake engine in a PreToolUse hook.
  */
-import type { AgentColorToken, EventType, PayloadOf, QuestionSpec } from '@periphera/core';
+import type { AgentColorToken, EventType, PayloadOf, QuestionSpec, TextChange, WriteMeta } from '@periphera/core';
 import type { SandboxFs } from '../sandbox-fs.js';
 
 export interface AgentSpec {
@@ -20,10 +20,16 @@ export interface RuntimeHost {
   readonly sessionId: string;
   readonly taskId: string;
   readonly runId: string;
-  /** The task's worktree. The only way to write. */
+  /** The task's worktree, for reading. Writes go through writeFile(). */
   readonly fs: SandboxFs;
   readonly signal: AbortSignal;
   spawnAgent(alias: string, spec: AgentSpec): string;
+  /**
+   * The only way to write: applies the change through SandboxFs, records
+   * file.written, then checkpoints the worktree on a hidden ref
+   * (checkpoint.created). A runtime can't skip the checkpoint.
+   */
+  writeFile(agentId: string, path: string, change: TextChange, meta: WriteMeta): Promise<void>;
   emit<T extends EventType>(agentId: string, type: T, payload: PayloadOf<T>): void;
   /** Ask the human. Resolves with their answer, or the recommended one on timeout. */
   ask(agentId: string, question: QuestionSpec): Promise<{ answer: string; defaulted: boolean }>;
