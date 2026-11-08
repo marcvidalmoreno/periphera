@@ -16,6 +16,7 @@ import { AGENT_COLOR_TOKENS, agentsInOrder, type Mode, type QuestionSpec } from 
 import type { EventLog, LiveProjection } from './event-log.js';
 import { TaskHistory } from './history.js';
 import { Undo } from './undo.js';
+import { Landing } from './land.js';
 import { SandboxFs } from './sandbox-fs.js';
 import { loadScript } from './runtime/mock-agent.js';
 import type { AgentRuntime, RuntimeHost } from './runtime/types.js';
@@ -82,11 +83,14 @@ export class Orchestrator {
   readonly history: TaskHistory;
   /** Revert by step and by file (see undo.ts). */
   readonly undo: Undo;
+  /** Land: the only way out of the sandbox (see land.ts). */
+  readonly landing: Landing;
 
   constructor(private readonly deps: OrchestratorDeps) {
     this.scenarios = deps.scenarios ?? SCENARIOS;
     this.history = new TaskHistory(deps);
     this.undo = new Undo({ ...deps, history: this.history });
+    this.landing = new Landing({ ...deps, history: this.history });
   }
 
   /** Start every script of a scenario in one new session, each in its own task + worktree. */

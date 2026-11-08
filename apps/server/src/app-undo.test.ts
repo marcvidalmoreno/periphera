@@ -7,7 +7,7 @@ import { makeFixture } from './test-fixtures.js';
 const spawn = { do: 'spawn', agent: 'a1', name: 'Tester', model: 'mock', color: 'agent-1' };
 const w = (p: string, append: string, intent: string) => ({ do: 'write', agent: 'a1', path: p, append, intent });
 
-describe('undo routes', () => {
+describe('undo and land routes', () => {
   let fx: ReturnType<typeof makeFixture>;
   let app: ReturnType<typeof createApp>;
   let taskId: string;
@@ -54,6 +54,16 @@ describe('undo routes', () => {
     expect((await app.request(`/api/tasks/nope/revert-preview?scope=step&target=x`)).status).toBe(404);
     expect((await app.request(`/api/tasks/${taskId}/revert`, json({ scope: 'step', target: step(1).id }))).status).toBe(400);
     expect((await app.request('/api/checkpoints/nope/diff')).status).toBe(404);
+  });
+
+  it('lists branches, then lands on the suggested new one', async () => {
+    const choice = (await (await app.request(`/api/tasks/${taskId}/branches`)).json()) as { suggested: string };
+    expect(choice.suggested).toBe('periphera/two-steps');
+    const res = await app.request(`/api/tasks/${taskId}/land`, json({ branch: choice.suggested, newBranch: true }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: 'applied', branch: 'periphera/two-steps' });
+    expect((await app.request(`/api/tasks/${taskId}/land`, json({ branch: 'x' }))).status).toBe(400);
+    expect((await app.request(`/api/tasks/${taskId}/land`, json({ branch: 'main', newBranch: true }))).status).toBe(400);
   });
 
   it('serves one step as a diff', async () => {

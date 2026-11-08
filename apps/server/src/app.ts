@@ -16,6 +16,8 @@
  *                                 what would go, and which later steps depend on it
  *   POST /api/tasks/:id/revert    { scope, target, checkpointIds }
  *   GET  /api/checkpoints/:id/diff   one step's diff, for the step card
+ *   GET  /api/tasks/:id/branches  where Land can go (and a suggested new branch)
+ *   POST /api/tasks/:id/land      { branch, newBranch }: the only way out of the sandbox
  */
 import path from 'node:path';
 import { Hono } from 'hono';
@@ -23,6 +25,7 @@ import { streamSSE } from 'hono/streaming';
 import { EventValidationError, type PeripheraEvent } from '@periphera/core';
 import type { EventLog, LiveProjection } from './event-log.js';
 import type { Orchestrator } from './orchestrator.js';
+import { LandError } from './land.js';
 import { UndoError, type RevertScope } from './undo.js';
 import { readTree } from './workspace.js';
 
@@ -46,7 +49,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.onError((err, c) => {
     if (err instanceof EventValidationError) return c.json({ error: err.message, issues: err.issues }, 400);
-    if (err instanceof UndoError) {
+    if (err instanceof UndoError || err instanceof LandError) {
       return c.json({ error: err.message }, err.code === 'not_found' ? 404 : err.code === 'busy' ? 409 : 400);
     }
     console.error(err);
@@ -145,6 +148,19 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.get('/api/checkpoints/:id/diff', async (c) => c.json({ diff: await orchestrator.undo.diff(c.req.param('id')) }));
+
+  // ── Land ──────────────────────────────────────────────────────────────────
+
+  app.get('/api/tasks/:id/branches', async (c) => c.json(await orchestrator.landing.branches(c.req.param('id'))));
+
+  app.post('/api/tasks/:id/land', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { branch?: unknown; newBranch?: unknown };
+    if (typeof body.branch !== 'string' || typeof body.newBranch !== 'boolean') {
+      return c.json({ error: 'branch (string) and newBranch (boolean) are required' }, 400);
+    }
+    const result = await orchestrator.landing.land(c.req.param('id'), body.branch, body.newBranch);
+    return c.json(result, result.status === 'applied' ? 200 : 409);
+  });
 
   app.get('/api/sessions/:id/tree', async (c) => {
     const session = projection.state.sessions[c.req.param('id')];
