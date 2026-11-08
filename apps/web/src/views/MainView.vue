@@ -31,6 +31,7 @@ import { useSessionTree } from '../stores/useSessionTree';
 const log = useLog();
 const tree = useSessionTree();
 const selectedId = ref<string | null>(null);
+const panel = ref<InstanceType<typeof StepPanel> | null>(null);
 const selected = computed(() => log.agents.find((a) => a.id === selectedId.value) ?? null);
 
 const liveIds = computed(() => new Set(log.checkpoints.filter((c) => isLive(log.state, c.id)).map((c) => c.id)));
@@ -57,7 +58,7 @@ function close() {
   );
 }
 
-/** Page-wide keys for time: [ and ] scrub, Esc returns to now. */
+/** Page-wide keys for time: [ and ] scrub, Esc returns to now, u undoes the last step. */
 function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   const el = e.target as HTMLElement | null;
@@ -65,6 +66,9 @@ function onKey(e: KeyboardEvent) {
   if (e.key === '[' || e.key === ']') {
     e.preventDefault();
     log.scrubBy(e.key === '[' ? -1 : 1);
+  } else if (e.key === 'u') {
+    e.preventDefault();
+    void panel.value?.undoLast();
   } else if (e.key === 'Escape' && log.scrubbed && !selectedId.value) {
     e.preventDefault();
     log.scrubTo(null);
@@ -115,7 +119,7 @@ watch(
         </main>
 
         <aside class="side" aria-label="What changed">
-          <StepPanel />
+          <StepPanel ref="panel" />
         </aside>
 
         <Transition name="drawer">
@@ -127,7 +131,7 @@ watch(
 
       <footer class="river">
         <p class="river-hint muted">
-          Time · <kbd>[</kbd> <kbd>]</kbd> step back and forward · <kbd>Esc</kbd> now
+          Time · <kbd>[</kbd> <kbd>]</kbd> step back and forward · <kbd>Esc</kbd> now · <kbd>u</kbd> undo the last step
         </p>
         <TimeRiver
           interactive
@@ -137,6 +141,7 @@ watch(
           :checkpoints="log.checkpoints"
           :live-ids="liveIds"
           :scrubbed-id="log.scrubbed?.id ?? null"
+          :highlight="log.highlight"
           @scrub="log.scrubTo"
           @step="log.scrubBy"
         />

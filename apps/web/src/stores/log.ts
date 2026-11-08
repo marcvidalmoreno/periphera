@@ -145,6 +145,9 @@ export const useLog = defineStore('log', () => {
     openQuestions(view.value).filter((q) => view.value.agents[q.agentId]?.sessionId === sessionId.value),
   );
 
+  /** While a revert is previewed: what would go, and what depends on it (the river rings them). */
+  const highlight = ref<{ targets: string[]; dependents: string[] } | null>(null);
+
   function scrubTo(checkpointId: string | null) {
     const cp = checkpointId ? checkpoints.value.find((c) => c.id === checkpointId) : undefined;
     scrubSeq.value = cp ? cp.seq : null;
@@ -184,5 +187,6 @@ export const useLog = defineStore('log', () => {
     viewQuestions,
     scrubTo,
     scrubBy,
+    highlight,
   };
 });
