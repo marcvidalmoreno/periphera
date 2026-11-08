@@ -1,0 +1,111 @@
+/*
+ * Design tokens (BRIEF §9.3). Every colour, size and duration in the app
+ * comes from here, so a theme is just a different set of values.
+ *
+ * Colour roles, not colour names:
+ *   surface/text/border  neutral, carry most of the screen
+ *   accent               reserved for ONE meaning: "needs you"
+ *   good/warning/critical  status
+ *   agent-1..5           identity of each agent (categorical)
+ * Text colours meet WCAG 2.2 AA (4.5:1) on surface-1 in both themes.
+ */
+:root {
+  color-scheme: light;
+
+  --surface-0: #f6f6f3;
+  --surface-1: #ffffff;
+  --surface-2: #efefeb;
+  --border: #e3e3de;
+  --border-strong: #c8c8c1;
+
+  --text: #1c1c1a;
+  --text-muted: #5c5c56;   /* 6.6:1 on white */
+  --text-faint: #8c8c85;   /* decoration only, never sole carrier of meaning */
+
+  --accent: #6d28d9;       /* "needs you": 7.1:1 on white */
+  --accent-soft: #efe8fc;
+  --on-accent: #ffffff;
+
+  --good: #1d7a3b;
+  --good-soft: #e2f2e7;
+  --warning: #93560a;
+  --warning-soft: #fbefd9;
+  --critical: #b3261e;
+  --critical-soft: #fce7e5;
+
+  --agent-1: #0e7c7b;      /* teal */
+  --agent-2: #2f5fc4;      /* blue */
+  --agent-3: #b8336a;      /* raspberry */
+  --agent-4: #8a6116;      /* ochre */
+  --agent-5: #56697c;      /* slate */
+
+  /* Type scale: 12 / 13 / 15 / 20, one family */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 20px;
+  --leading: 1.45;
+
+  /* Spacing in steps of 4/8 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+
+  /* Motion: state changes are quick and quiet; only "waiting" pulses, slowly */
+  --dur-state: 180ms;
+  --dur-pulse: 2000ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --rail-width: 340px;
+  --drawer-width: 460px;
+  --shadow-panel: 0 8px 24px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --surface-0: #131312;
+    --surface-1: #1b1b19;
+    --surface-2: #252523;
+    --border: #2e2e2b;
+    --border-strong: #46463f;
+
+    --text: #ecece7;
+    --text-muted: #a9a9a1;
+    --text-faint: #72726b;
+
+    --accent: #b197fc;
+    --accent-soft: #2b2244;
+    --on-accent: #160f26;
+
+    --good: #63c486;
+    --good-soft: #17301f;
+    --warning: #e2a646;
+    --warning-soft: #33260f;
+    --critical: #f2786d;
+    --critical-soft: #3a1714;
+
+    --agent-1: #3cc1bd;
+    --agent-2: #7ea3f5;
+    --agent-3: #ef7aa8;
+    --agent-4: #d6a84e;
+    --agent-5: #93a7ba;
+
+    --shadow-panel: 0 8px 24px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-state: 0ms;
+  }
+}

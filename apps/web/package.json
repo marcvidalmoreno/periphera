@@ -1,0 +1,29 @@
+{
+  "name": "@periphera/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The supervision surface: Vue 3 + Vite, fed by the server's event stream.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@periphera/core": "workspace:*",
+    "d3-hierarchy": "^3.1.3",
+    "d3-scale": "^4.0.3",
+    "pinia": "^4.1.0",
+    "vue": "^3.5.45",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@types/d3-hierarchy": "^3.1.7",
+    "@types/d3-scale": "^4.0.9",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.6",
+    "vue-tsc": "^3.3.14"
+  }
+}
