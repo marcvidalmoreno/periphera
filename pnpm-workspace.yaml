@@ -3,3 +3,9 @@
 packages:
   - packages/*
   - apps/*
+
+# pnpm 10+ blocks dependencies' install scripts unless listed here (a
+# supply-chain safety default). esbuild (used by tsx and Vite) needs its
+# postinstall to place the right native binary.
+allowBuilds:
+  esbuild: true

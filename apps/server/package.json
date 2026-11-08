@@ -1,0 +1,21 @@
+{
+  "name": "@periphera/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Event log (SQLite), SSE stream, REST commands, workspaces and agent runtimes.",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "@periphera/core": "workspace:*",
+    "hono": "^4.13.16"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15"
+  }
+}
