@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Runtime data: the event log database and the throwaway demo repos + worktrees.
+# Everything here can be rebuilt; none of it belongs in history.
+.periphera/
+
+# Test artefacts
+playwright-report/
+test-results/
+coverage/
+
+# Secrets never enter the repo (and agents never see them, see BRIEF §14)
+.env*
+!.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
