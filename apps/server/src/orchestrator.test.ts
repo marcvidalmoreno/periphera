@@ -74,7 +74,7 @@ describe('Orchestrator with the MockAgent', () => {
     expect(state.runs[tasks[0]!.runId]!.outcome).toBe('done');
   });
 
-  it('takes the recommended answer on timeout and says so in one line', async () => {
+  it('takes the recommended answer on timeout and moves on', async () => {
     fx.writeScript('timeout', [
       header('timeout'),
       spawn,
@@ -85,10 +85,9 @@ describe('Orchestrator with the MockAgent', () => {
     await fx.orchestrator.startScenario('timeout', { speed: 0.01 }); // 1 s × 0.01 = 10 ms
     await fx.orchestrator.idle();
 
-    const types = fx.log.since(0).map((e) => e.type);
-    expect(types).toContain('question.defaulted');
-    const notice = fx.log.since(0).find((e) => e.type === 'rule.notice');
-    expect(notice?.payload).toMatchObject({ text: expect.stringMatching(/recommended "mock".*assumption/) });
+    const defaulted = fx.log.since(0).find((e) => e.type === 'question.defaulted');
+    expect(defaulted?.payload).toMatchObject({ answer: 'mock' });
+    expect(agentsInOrder(fx.projection.state)[0]!.state).toBe('done_unreviewed');
   });
 
   it('blocks the agent and flags the error when a write leaves the sandbox', async () => {
@@ -109,6 +108,21 @@ describe('Orchestrator with the MockAgent', () => {
     expect(existsSync(path.join(fx.root, 'outside.txt'))).toBe(false);
   });
 
+  it('withdraws the open question when a run is stopped', async () => {
+    fx.writeScript('stopped', [
+      header('stopped'),
+      spawn,
+      { do: 'ask', agent: 'a1', id: 'q1', text: 'Wait', options: ['a', 'b'], recommended: 'a', cost: 'low' },
+      { do: 'finish', agent: 'a1' },
+    ]);
+    await fx.orchestrator.startScenario('stopped');
+    await new Promise((r) => setTimeout(r, 50));
+    await fx.orchestrator.shutdown();
+    const state = fx.projection.state;
+    expect(Object.values(state.questions)[0]!.status).toBe('withdrawn');
+    expect(Object.values(state.runs)[0]!.outcome).toBe('cancelled');
+  });
+
   it('after a restart, marks interrupted runs as blocked instead of "working" forever', async () => {
     fx.writeScript('slow', [
       header('slow'),
@@ -126,5 +140,7 @@ describe('Orchestrator with the MockAgent', () => {
     const [agent] = agentsInOrder(fx.projection.state);
     expect(agent!.state).toBe('blocked');
     expect(Object.values(fx.projection.state.runs)[0]!.outcome).toBe('cancelled');
+    // Its question can no longer be answered, so it stops asking for attention.
+    expect(Object.values(fx.projection.state.questions)[0]!.status).toBe('withdrawn');
   });
 });

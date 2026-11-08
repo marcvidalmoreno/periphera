@@ -71,6 +71,16 @@ describe('reduce', () => {
     expect(openQuestions(s)).toEqual([]);
   });
 
+  it('closes a withdrawn question without an answer', () => {
+    const q = { questionId: 'q1', text: '?', options: ['a', 'b'], recommended: 'a', costIfWrong: 'low', blocks: 1 };
+    const s = project(
+      stamp([spawn(), ev('question.asked', q), ev('question.withdrawn', { questionId: 'q1', reason: 'restart' })]),
+    );
+    expect(s.questions.q1).toMatchObject({ status: 'withdrawn', answer: undefined });
+    expect(s.agents[A]!.openQuestionId).toBeUndefined();
+    expect(openQuestions(s)).toEqual([]);
+  });
+
   it('ranks open questions by cost if wrong, then by work blocked', () => {
     const ask = (id: string, costIfWrong: string, blocks: number) =>
       ev('question.asked', { questionId: id, text: id, options: ['a', 'b'], recommended: 'a', costIfWrong, blocks });

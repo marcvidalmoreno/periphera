@@ -74,7 +74,7 @@ export interface QuestionView {
   blocks: number;
   timeoutSec?: number;
   askedAt: string;
-  status: 'open' | 'answered' | 'defaulted';
+  status: 'open' | 'answered' | 'defaulted' | 'withdrawn';
   answer?: string;
 }
 
@@ -272,13 +272,16 @@ function apply(state: ProjectionState, e: PeripheraEvent): ProjectionState {
     }
 
     case 'question.answered':
-    case 'question.defaulted': {
+    case 'question.defaulted':
+    case 'question.withdrawn': {
       const q = state.questions[e.payload.questionId];
       if (!q || q.status !== 'open') return state; // first answer wins
-      const status = e.type === 'question.answered' ? 'answered' : 'defaulted';
+      const status =
+        e.type === 'question.answered' ? 'answered' : e.type === 'question.defaulted' ? 'defaulted' : 'withdrawn';
+      const answer = 'answer' in e.payload ? e.payload.answer : undefined;
       const withQ = {
         ...state,
-        questions: { ...state.questions, [q.id]: { ...q, status, answer: e.payload.answer } },
+        questions: { ...state.questions, [q.id]: { ...q, status, answer } },
       } satisfies ProjectionState;
       return updateAgent(withQ, q.agentId, e.ts, (a) =>
         a.openQuestionId === q.id ? { openQuestionId: undefined } : {},

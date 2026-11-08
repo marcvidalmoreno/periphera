@@ -125,6 +125,8 @@ export const payloadSchemas = {
   }),
   'question.answered': z.object({ questionId: z.string(), answer: z.string() }),
   'question.defaulted': z.object({ questionId: z.string(), answer: z.string() }),
+  /** The asker went away (run interrupted or stopped): nobody can answer any more. */
+  'question.withdrawn': z.object({ questionId: z.string(), reason: z.string() }),
 
   // One-line explanations, errors, autonomy
   'rule.notice': z.object({ text: z.string() }),

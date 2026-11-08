@@ -103,7 +103,7 @@ export function chaptersFor(events: readonly PeripheraEvent[], agentId: string):
 
   for (const e of events) {
     // Answers come from the human; match them by question id, not agent id.
-    if (e.type === 'question.answered' || e.type === 'question.defaulted') {
+    if (e.type === 'question.answered' || e.type === 'question.defaulted' || e.type === 'question.withdrawn') {
       const ch = questionChapter.get(e.payload.questionId);
       if (ch && ch.tone === 'accent') {
         ch.tone = 'neutral';
@@ -112,7 +112,9 @@ export function chaptersFor(events: readonly PeripheraEvent[], agentId: string):
         ch.title +=
           e.type === 'question.answered'
             ? ` → You chose "${e.payload.answer}"`
-            : ` → Took the recommended "${e.payload.answer}" (no answer in time; labelled as an assumption)`;
+            : e.type === 'question.defaulted'
+              ? ` → No answer in time: took the recommended "${e.payload.answer}" (labelled as an assumption)`
+              : ` → Withdrawn: ${e.payload.reason}`;
       }
       continue;
     }

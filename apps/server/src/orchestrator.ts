@@ -4,7 +4,7 @@
  *   startScenario()  session.created → task.created (+ worktree) → run.started
  *                    → the runtime plays → run.finished
  *   answer()         question.answered, then wakes the waiting agent
- *   (timeout)        question.defaulted + a one-line rule.notice
+ *   (timeout)        question.defaulted (shown as a one-line notice)
  *
  * Every user command is appended as an event before anything else happens
  * (principle 7: user commands are events too).
@@ -162,7 +162,14 @@ export class Orchestrator {
 
     const promise: Promise<void> = this.deps.runtime
       .run(host, { script: r.script, speed: r.speed })
-      .then(() => finish(controller.signal.aborted ? 'cancelled' : 'done'))
+      .then(() => {
+        if (controller.signal.aborted) {
+          this.withdrawOpenQuestions(r.runId, 'the run was stopped');
+          finish('cancelled');
+        } else {
+          finish('done');
+        }
+      })
       .catch((err: unknown) => {
         // Honest failure: say what broke, and leave the agents visibly Blocked.
         const message = err instanceof Error ? err.message : String(err);
@@ -225,11 +232,11 @@ export class Orchestrator {
         p.timer = setTimeout(() => this.takeDefault(q.questionId), q.timeoutSec * 1000 * speed);
       }
       this.pending.set(q.questionId, p);
+      // On abort, unblock the player so the run can end. The question is then
+      // withdrawn in the log (see launch), never silently answered.
       signal.addEventListener('abort', () => {
-        if (this.pending.delete(q.questionId)) {
-          clearTimeout(p.timer);
-          resolve({ answer: q.recommended, defaulted: true });
-        }
+        clearTimeout(p.timer);
+        resolve({ answer: q.recommended, defaulted: true });
       });
     });
   }
@@ -252,16 +259,21 @@ export class Orchestrator {
     return 'ok';
   }
 
+  /**
+   * Default on timeout. question.defaulted is itself the one-line rule notice
+   * ("no answer in time: took the recommended X, labelled as an assumption");
+   * a second rule.notice would say the same thing twice.
+   */
   private takeDefault(questionId: string) {
     const p = this.pending.get(questionId);
     if (!p) return;
     this.pending.delete(questionId);
-    const base = { sessionId: p.sessionId, taskId: p.taskId, agentId: p.agentId };
-    this.deps.log.append({ ...base, type: 'question.defaulted', payload: { questionId, answer: p.recommended } });
     this.deps.log.append({
-      ...base,
-      type: 'rule.notice',
-      payload: { text: `No answer in time: took the recommended "${p.recommended}" and labelled it as an assumption.` },
+      type: 'question.defaulted',
+      sessionId: p.sessionId,
+      taskId: p.taskId,
+      agentId: p.agentId,
+      payload: { questionId, answer: p.recommended },
     });
     p.resolve({ answer: p.recommended, defaulted: true });
   }
@@ -290,6 +302,7 @@ export class Orchestrator {
       if (run.finishedAt) continue;
       const task = state.tasks[run.taskId];
       if (!task) continue;
+      this.withdrawOpenQuestions(run.id, 'the server restarted, so the run that asked was interrupted');
       for (const agent of Object.values(state.agents)) {
         if (agent.runId !== run.id || agent.state === 'done' || agent.state === 'done_unreviewed') continue;
         this.deps.log.append({
@@ -305,6 +318,23 @@ export class Orchestrator {
         sessionId: task.sessionId,
         taskId: task.id,
         payload: { runId: run.id, outcome: 'cancelled' },
+      });
+    }
+  }
+
+  /** Close the open questions of a run that can no longer hear an answer. */
+  private withdrawOpenQuestions(runId: string, reason: string) {
+    const { state } = this.deps.projection;
+    for (const q of Object.values(state.questions)) {
+      const agent = state.agents[q.agentId];
+      if (q.status !== 'open' || agent?.runId !== runId) continue;
+      this.pending.delete(q.id);
+      this.deps.log.append({
+        type: 'question.withdrawn',
+        sessionId: agent.sessionId,
+        taskId: agent.taskId,
+        agentId: agent.id,
+        payload: { questionId: q.id, reason },
       });
     }
   }

@@ -99,7 +99,7 @@ describe('chaptersFor', () => {
       A,
     );
     expect(ch[0]!.title).toBe('Asked: Mock? → You chose "real"');
-    expect(ch[1]!.title).toMatch(/Took the recommended "mock".*assumption/);
+    expect(ch[1]!.title).toMatch(/No answer in time: took the recommended "mock".*assumption/);
     expect(ch.every((c) => c.tone === 'neutral')).toBe(true);
   });
 
