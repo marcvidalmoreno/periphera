@@ -19,6 +19,7 @@
  *   GET  /api/tasks/:id/branches  where Land can go (and a suggested new branch)
  *   POST /api/tasks/:id/land      { branch, newBranch }: the only way out of the sandbox
  */
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -165,7 +166,11 @@ export function createApp(deps: AppDeps): Hono {
   app.get('/api/sessions/:id/tree', async (c) => {
     const session = projection.state.sessions[c.req.param('id')];
     if (!session) return c.json({ error: 'Unknown session' }, 404);
-    return c.json(await readTree(path.resolve(deps.projectRoot, session.repoPath)));
+    const repo = path.resolve(deps.projectRoot, session.repoPath);
+    // The log outlives the throwaway repos (cleaned by the e2e setup, or by
+    // hand): an old session simply has no map any more. Not a server error.
+    if (!existsSync(repo)) return c.json({ error: "This session's demo repo was cleaned up" }, 404);
+    return c.json(await readTree(repo));
   });
 
   return app;

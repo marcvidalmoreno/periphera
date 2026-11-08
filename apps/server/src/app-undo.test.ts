@@ -1,4 +1,5 @@
 /** The undo and land routes, over HTTP, against a real orchestrator and real git. */
+import { rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { liveSteps } from '@periphera/core';
 import { createApp } from './app.js';
@@ -64,6 +65,13 @@ describe('undo and land routes', () => {
     expect(await res.json()).toMatchObject({ status: 'applied', branch: 'periphera/two-steps' });
     expect((await app.request(`/api/tasks/${taskId}/land`, json({ branch: 'x' }))).status).toBe(400);
     expect((await app.request(`/api/tasks/${taskId}/land`, json({ branch: 'main', newBranch: true }))).status).toBe(400);
+  });
+
+  it('an old session whose demo repo was cleaned up has no map: 404, not a server error', async () => {
+    const sessionId = fx.projection.state.tasks[taskId]!.sessionId;
+    expect((await app.request(`/api/sessions/${sessionId}/tree`)).status).toBe(200);
+    rmSync(fx.orchestrator.history.paths(taskId).repo, { recursive: true, force: true, maxRetries: 3 });
+    expect((await app.request(`/api/sessions/${sessionId}/tree`)).status).toBe(404);
   });
 
   it('serves one step as a diff', async () => {
