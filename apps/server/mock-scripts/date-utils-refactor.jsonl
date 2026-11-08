@@ -1,0 +1,40 @@
+# Script 2 — "Refactor date utils" (BRIEF §12)
+# A wide change: plan first, touch 5 files, drift once from the plan, ask one
+# medium-cost question (no timeout: not safe to default), and overlap script 1
+# on src/components/SignupForm.vue.
+{"script":"date-utils-refactor","title":"Refactor the date utils","description":"Wide change, plan first, overlaps script 1 on one file."}
+{"do":"spawn","agent":"a1","name":"Refactorer","role":"lead","model":"claude-opus-5-5","color":"agent-2"}
+{"after":800,"do":"now","agent":"a1","text":"Mapping every place that formats or parses dates"}
+{"after":1000,"do":"read","agent":"a1","path":"src/utils/date.ts"}
+{"after":700,"do":"read","agent":"a1","path":"src/components/ProfileCard.vue"}
+{"after":600,"do":"read","agent":"a1","path":"src/components/EventList.vue"}
+{"after":600,"do":"read","agent":"a1","path":"src/components/SignupForm.vue"}
+{"after":700,"do":"read","agent":"a1","path":"tests/date.test.ts"}
+{"after":800,"do":"read","agent":"a1","path":"docs/architecture.md"}
+{"after":900,"do":"notice","agent":"a1","text":"Planned first because this change touches 5 files (wide change)."}
+{"after":1500,"do":"plan","agent":"a1","steps":["Replace formatDate and parseDate with one Intl-based helper","Update the components that use them","Decide what happens to the old names","Update the date tests"]}
+{"after":600,"do":"state","agent":"a1","to":"working"}
+{"after":400,"do":"now","agent":"a1","text":"Rewriting src/utils/date.ts around Intl.DateTimeFormat"}
+{"after":2600,"do":"write","agent":"a1","path":"src/utils/date.ts","intent":"One formatter built on Intl; parse dates as local calendar days","confidence":"inferred","content":"// Date helpers: one formatter, built on Intl, used everywhere.\n\nconst DISPLAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });\n\n/** Parse \"yyyy-mm-dd\" (or a full ISO string) as a local calendar date. */\nexport function toLocalDate(value: string): Date {\n  const [y, m, d] = value.slice(0, 10).split('-').map(Number);\n  return new Date(y!, m! - 1, d);\n}\n\n/** \"8 Nov 2026\" */\nexport function displayDate(value: string): string {\n  return DISPLAY.format(toLocalDate(value));\n}\n\n/** Whole calendar days from one date to another. */\nexport function diffInDays(from: string, to: string): number {\n  const ms = toLocalDate(to).getTime() - toLocalDate(from).getTime();\n  return Math.round(ms / 86_400_000);\n}\n"}
+{"after":500,"do":"tick","agent":"a1","step":1}
+{"after":700,"do":"now","agent":"a1","text":"Updating ProfileCard.vue to the new helpers"}
+{"after":1600,"do":"write","agent":"a1","path":"src/components/ProfileCard.vue","intent":"Use displayDate and diffInDays","confidence":"verified","content":"<script setup lang=\"ts\">\nimport type { User } from '../auth/session';\nimport { displayDate, diffInDays } from '../utils/date';\n\nconst props = defineProps<{ user: User }>();\nconst memberFor = diffInDays(props.user.joinedAt, new Date().toISOString());\n</script>\n\n<template>\n  <section class=\"profile\">\n    <h2>{{ user.name }}</h2>\n    <p>{{ user.email }}</p>\n    <p>Member since {{ displayDate(user.joinedAt) }} ({{ memberFor }} days)</p>\n  </section>\n</template>\n"}
+{"after":800,"do":"drift","agent":"a1","reason":"Renamed daysBetween to diffInDays to match the new names. Not in the plan."}
+{"after":700,"do":"now","agent":"a1","text":"Updating EventList.vue"}
+{"after":1500,"do":"write","agent":"a1","path":"src/components/EventList.vue","intent":"Use displayDate and toLocalDate","confidence":"verified","content":"<script setup lang=\"ts\">\nimport { displayDate, toLocalDate } from '../utils/date';\n\nconst events = [\n  { id: 1, title: 'Design review', date: '2026-11-12' },\n  { id: 2, title: 'Usability test', date: '2026-11-19' },\n  { id: 3, title: 'Retro', date: '2026-11-26' },\n];\n\nconst upcoming = events.filter((e) => toLocalDate(e.date) >= new Date());\n</script>\n\n<template>\n  <section class=\"events\">\n    <h2>Upcoming</h2>\n    <ul>\n      <li v-for=\"e in upcoming\" :key=\"e.id\">{{ e.title }}, {{ displayDate(e.date) }}</li>\n    </ul>\n  </section>\n</template>\n"}
+{"after":700,"do":"now","agent":"a1","text":"Updating the birth-date preview in SignupForm.vue"}
+{"after":1200,"do":"write","agent":"a1","path":"src/components/SignupForm.vue","intent":"Import displayDate (only the date line; another agent is editing this form)","confidence":"verified","replace":{"find":"import { formatDate } from '../utils/date';","with":"import { displayDate } from '../utils/date';"}}
+{"after":800,"do":"write","agent":"a1","path":"src/components/SignupForm.vue","intent":"Use displayDate for the birth-date preview","confidence":"verified","replace":{"find":"formatDate(birthDate.value)","with":"displayDate(birthDate.value)"}}
+{"after":600,"do":"notice","agent":"a1","text":"SignupForm.vue is also being changed by another agent (email validation). I only touched the date lines."}
+{"after":500,"do":"tick","agent":"a1","step":2}
+{"after":900,"do":"ask","agent":"a1","id":"aliases","text":"Keep formatDate and parseDate as deprecated aliases for one release, or remove them now?","options":["Keep them for one release","Remove them now"],"recommended":"Keep them for one release","cost":"medium","blocks":3}
+{"after":400,"do":"now","agent":"a1","if":{"q":"aliases","is":"Keep them for one release"},"text":"Adding the old names back as deprecated aliases"}
+{"after":1200,"do":"write","agent":"a1","if":{"q":"aliases","is":"Keep them for one release"},"path":"src/utils/date.ts","intent":"Deprecated aliases so other code keeps working for one release","confidence":"verified","append":"\n/** @deprecated Use displayDate. Removed in the next release. */\nexport const formatDate = displayDate;\n/** @deprecated Use toLocalDate. Removed in the next release. */\nexport const parseDate = toLocalDate;\n"}
+{"after":400,"do":"notice","agent":"a1","if":{"q":"aliases","is":"Remove them now"},"text":"Removed the old names. All 3 components already use the new ones."}
+{"after":500,"do":"tick","agent":"a1","step":3}
+{"after":700,"do":"now","agent":"a1","text":"Updating the date tests"}
+{"after":1800,"do":"write","agent":"a1","path":"tests/date.test.ts","intent":"Test the new helpers, including a timezone edge case","confidence":"verified","content":"import { describe, expect, it } from 'vitest';\nimport { diffInDays, displayDate, toLocalDate } from '../src/utils/date';\n\ndescribe('date utils', () => {\n  it('formats a date for display', () => {\n    expect(displayDate('2026-11-08')).toBe('8 Nov 2026');\n  });\n\n  it('reads a full ISO timestamp as its calendar day', () => {\n    expect(displayDate('2026-11-08T23:30:00Z')).toBe('8 Nov 2026');\n  });\n\n  it('parses yyyy-mm-dd as a local date', () => {\n    expect(toLocalDate('2026-11-08').getDate()).toBe(8);\n  });\n\n  it('counts whole days between two dates', () => {\n    expect(diffInDays('2026-11-01', '2026-11-08')).toBe(7);\n  });\n});\n"}
+{"after":800,"do":"now","agent":"a1","text":"Running the tests"}
+{"after":2400,"do":"test","agent":"a1","passed":8,"failed":0,"summary":"All 8 tests pass (date, session, strings)."}
+{"after":500,"do":"tick","agent":"a1","step":4}
+{"after":700,"do":"finish","agent":"a1","reason":"Dates go through one Intl helper; 5 files changed"}

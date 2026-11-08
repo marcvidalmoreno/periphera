@@ -1,0 +1,36 @@
+# Script 1 — "Add email validation to the forms" (BRIEF §12)
+# One agent: reads, plans, writes, hits a failing test, asks one cheap question, finishes.
+# Format: see packages/core/src/mock-script.ts. "after" = ms since the previous step.
+{"script":"email-validation","title":"Add email validation to the forms","description":"Reads, writes, a test failure, a question, completion."}
+{"do":"spawn","agent":"a1","name":"Validator","role":"lead","model":"claude-sonnet-5-5","color":"agent-1"}
+{"after":600,"do":"now","agent":"a1","text":"Reading the forms to see how input is handled"}
+{"after":900,"do":"read","agent":"a1","path":"src/components/SignupForm.vue"}
+{"after":700,"do":"read","agent":"a1","path":"src/components/LoginForm.vue"}
+{"after":600,"do":"read","agent":"a1","path":"src/components/TextField.vue"}
+{"after":800,"do":"read","agent":"a1","path":"docs/forms.md"}
+{"after":1200,"do":"plan","agent":"a1","steps":["Add an email validator","Use it in the signup and login forms","Cover it with tests"]}
+{"after":500,"do":"state","agent":"a1","to":"working"}
+{"after":400,"do":"now","agent":"a1","text":"Writing isEmail() in src/utils/validate.ts"}
+{"after":2200,"do":"write","agent":"a1","path":"src/utils/validate.ts","intent":"Add isEmail() and emailError() with a simple, documented rule","confidence":"inferred","content":"// Email validation for the forms (see docs/forms.md).\n\n/** A deliberately simple rule: something@something.tld, no spaces. */\nconst EMAIL = /^[^\\s@+]+@[^\\s@]+\\.[^\\s@]+$/;\n\nexport function isEmail(value: string): boolean {\n  return EMAIL.test(value.trim());\n}\n\n/** Empty string when fine, otherwise a message that says what to do. */\nexport function emailError(value: string): string {\n  if (!value.trim()) return 'Please enter your email';\n  return isEmail(value) ? '' : 'Please enter an email like name@example.com';\n}\n"}
+{"after":500,"do":"tick","agent":"a1","step":1}
+{"after":600,"do":"now","agent":"a1","text":"Wiring the validator into SignupForm.vue"}
+{"after":1500,"do":"write","agent":"a1","path":"src/components/SignupForm.vue","intent":"Import emailError","replace":{"find":"import { formatDate } from '../utils/date';","with":"import { formatDate } from '../utils/date';\nimport { emailError } from '../utils/validate';"}}
+{"after":900,"do":"write","agent":"a1","path":"src/components/SignupForm.vue","intent":"Compute the email message next to the name message","replace":{"find":"const nameError = computed(() => (name.value.trim() ? '' : 'Please enter your name'));","with":"const nameError = computed(() => (name.value.trim() ? '' : 'Please enter your name'));\nconst emailMessage = computed(() => emailError(email.value));"}}
+{"after":800,"do":"write","agent":"a1","path":"src/components/SignupForm.vue","intent":"Block submit while the email is invalid","replace":{"find":"if (nameError.value) return;","with":"if (nameError.value || emailMessage.value) return;"}}
+{"after":700,"do":"write","agent":"a1","path":"src/components/SignupForm.vue","intent":"Show the message under the email field","replace":{"find":"<TextField v-model=\"email\" label=\"Email\" type=\"email\" />","with":"<TextField v-model=\"email\" label=\"Email\" type=\"email\" :error=\"emailMessage\" />"}}
+{"after":900,"do":"now","agent":"a1","text":"Wiring the validator into LoginForm.vue"}
+{"after":1800,"do":"write","agent":"a1","path":"src/components/LoginForm.vue","intent":"Validate the email before checking the password","content":"<script setup lang=\"ts\">\nimport { computed, ref } from 'vue';\nimport TextField from './TextField.vue';\nimport { login } from '../auth/session';\nimport { emailError } from '../utils/validate';\n\nconst emit = defineEmits<{ switch: [] }>();\n\nconst email = ref('');\nconst password = ref('');\nconst failed = ref(false);\nconst emailMessage = computed(() => (email.value ? emailError(email.value) : ''));\n\nfunction submit() {\n  if (emailMessage.value) return;\n  failed.value = !login(email.value, password.value);\n}\n</script>\n\n<template>\n  <form class=\"login\" @submit.prevent=\"submit\">\n    <h1>Log in</h1>\n    <TextField v-model=\"email\" label=\"Email\" type=\"email\" :error=\"emailMessage\" />\n    <TextField v-model=\"password\" label=\"Password\" type=\"password\" />\n    <p v-if=\"failed\" role=\"alert\">That email and password don't match.</p>\n    <button type=\"submit\">Log in</button>\n    <button type=\"button\" class=\"link\" @click=\"emit('switch')\">Create an account</button>\n  </form>\n</template>\n"}
+{"after":500,"do":"tick","agent":"a1","step":2}
+{"after":600,"do":"now","agent":"a1","text":"Adding tests for isEmail()"}
+{"after":2000,"do":"write","agent":"a1","path":"tests/validate.test.ts","intent":"Cover valid, invalid and edge-case emails","confidence":"verified","content":"import { describe, expect, it } from 'vitest';\nimport { emailError, isEmail } from '../src/utils/validate';\n\ndescribe('isEmail', () => {\n  it.each(['user@example.com', 'a.b@example.co.uk', ' user@example.com '])('accepts %s', (v) => {\n    expect(isEmail(v)).toBe(true);\n  });\n\n  it.each(['', 'user', 'user@', 'user@example', 'us er@example.com'])('rejects \"%s\"', (v) => {\n    expect(isEmail(v)).toBe(false);\n  });\n\n  it('accepts plus addressing', () => {\n    expect(isEmail('user+tag@example.com')).toBe(true);\n  });\n});\n\ndescribe('emailError', () => {\n  it('asks for an email when empty', () => expect(emailError('')).toBe('Please enter your email'));\n});\n"}
+{"after":800,"do":"now","agent":"a1","text":"Running the tests"}
+{"after":2500,"do":"test","agent":"a1","passed":10,"failed":1,"summary":"isEmail rejects 'user+tag@example.com'. Plus addressing is a valid email format, but the validator's rule excludes '+'."}
+{"after":900,"do":"ask","agent":"a1","id":"plus","text":"Should plus addressing (user+tag@example.com) count as a valid email?","options":["Yes, accept it","No, reject it"],"recommended":"Yes, accept it","cost":"low","blocks":2,"timeoutSec":120}
+{"after":400,"do":"now","agent":"a1","if":{"q":"plus","is":"Yes, accept it"},"text":"Allowing '+' in the local part of the address"}
+{"after":1400,"do":"write","agent":"a1","if":{"q":"plus","is":"Yes, accept it"},"path":"src/utils/validate.ts","intent":"Accept plus addressing","confidence":"verified","replace":{"find":"const EMAIL = /^[^\\s@+]+@","with":"const EMAIL = /^[^\\s@]+@"}}
+{"after":400,"do":"now","agent":"a1","if":{"q":"plus","is":"No, reject it"},"text":"Updating the test to expect plus addressing to be rejected"}
+{"after":1400,"do":"write","agent":"a1","if":{"q":"plus","is":"No, reject it"},"path":"tests/validate.test.ts","intent":"Plus addressing is rejected, as decided","confidence":"verified","replace":{"find":"  it('accepts plus addressing', () => {\n    expect(isEmail('user+tag@example.com')).toBe(true);","with":"  it('rejects plus addressing (product decision)', () => {\n    expect(isEmail('user+tag@example.com')).toBe(false);"}}
+{"after":800,"do":"now","agent":"a1","text":"Running the tests again"}
+{"after":2200,"do":"test","agent":"a1","passed":11,"failed":0,"summary":"All 11 validation tests pass."}
+{"after":500,"do":"tick","agent":"a1","step":3}
+{"after":700,"do":"finish","agent":"a1","reason":"Email validation in 2 forms, 11 tests passing"}
