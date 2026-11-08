@@ -5,7 +5,7 @@
  */
 import { computed, ref, watch } from 'vue';
 import { api, type TreeNode } from '../api';
-import { useLog } from '../stores/log';
+import { useLog } from './log';
 
 function clone(node: TreeNode): TreeNode {
   return { ...node, children: node.children?.map(clone) };

@@ -8,11 +8,11 @@
  */
 import { MODE_LABEL } from '@periphera/core';
 import StateGlyph from '../components/StateGlyph.vue';
-import Treemap from './Treemap.vue';
-import River from './River.vue';
+import Treemap from '../components/CodeMap.vue';
+import River from '../components/TimeRiver.vue';
 import Inbox from './Inbox.vue';
 import LabNote from './LabNote.vue';
-import { useSessionTree } from './useSessionTree';
+import { useSessionTree } from '../stores/useSessionTree';
 import { useLog } from '../stores/log';
 
 const log = useLog();

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /** C · The Score: lanes per agent like a DAW; playhead = now; map as a small inset. */
-import River from './River.vue';
-import Treemap from './Treemap.vue';
+import River from '../components/TimeRiver.vue';
+import Treemap from '../components/CodeMap.vue';
 import Inbox from './Inbox.vue';
 import LabNote from './LabNote.vue';
-import { useSessionTree } from './useSessionTree';
+import { useSessionTree } from '../stores/useSessionTree';
 import { useLog } from '../stores/log';
 
 const log = useLog();

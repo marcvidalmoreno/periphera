@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /** B · Living Canvas: the code map fills the screen; agents are presence marks. */
-import Treemap from './Treemap.vue';
+import Treemap from '../components/CodeMap.vue';
 import Inbox from './Inbox.vue';
 import LabNote from './LabNote.vue';
 import StateGlyph from '../components/StateGlyph.vue';
-import { useSessionTree } from './useSessionTree';
+import { useSessionTree } from '../stores/useSessionTree';
 import { useLog } from '../stores/log';
 
 const log = useLog();
