@@ -5,15 +5,23 @@
  * replays the whole log; we fold it with the SAME reduce() the server uses.
  * That is the entire "reload and see the same state" mechanism. There is no
  * other client state worth saving (hover, selection and zoom are view state).
+ *
+ * Scrubbing the time river (Phase 2) is view state too: `scrubSeq` cuts the
+ * log short, and `view` is the same reduce() folded only that far. The
+ * centre of the screen (glance strip, map) reads `view`; the rail, the
+ * questions and the river always read the live state.
  */
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, triggerRef } from 'vue';
 import {
   agentsInOrder,
+  checkpointsOf,
   initialState,
   openQuestions,
+  projectUntil,
   reduce,
   reviewDebt,
+  type CheckpointView,
   type PeripheraEvent,
   type ProjectionState,
 } from '@periphera/core';
@@ -110,6 +118,45 @@ export const useLog = defineStore('log', () => {
 
   function pickSession(id: string | null) {
     pickedSessionId.value = id;
+    scrubSeq.value = null;
+  }
+
+  // ── Time: checkpoints and scrubbing (Phase 2) ─────────────────────────────
+
+  /** Every checkpoint of the session on screen, in log order. These are the river's stops. */
+  const checkpoints = computed<CheckpointView[]>(() =>
+    tasks.value.flatMap((t) => checkpointsOf(state.value, t.id)).sort((a, b) => a.seq - b.seq),
+  );
+
+  /** null = now. Otherwise the seq of the checkpoint being looked at. */
+  const scrubSeq = ref<number | null>(null);
+  const scrubbed = computed(() =>
+    scrubSeq.value === null ? null : (checkpoints.value.find((c) => c.seq === scrubSeq.value) ?? null),
+  );
+  /** The projection as it was at the scrubbed checkpoint (or now). */
+  const view = computed<ProjectionState>(() =>
+    scrubSeq.value === null ? state.value : projectUntil(events.value, scrubSeq.value),
+  );
+  const viewAgents = computed(() => agentsInOrder(view.value).filter((a) => a.sessionId === sessionId.value));
+  const viewEvents = computed(() =>
+    scrubSeq.value === null ? sessionEvents.value : sessionEvents.value.filter((e) => e.seq <= scrubSeq.value!),
+  );
+  const viewQuestions = computed(() =>
+    openQuestions(view.value).filter((q) => view.value.agents[q.agentId]?.sessionId === sessionId.value),
+  );
+
+  function scrubTo(checkpointId: string | null) {
+    const cp = checkpointId ? checkpoints.value.find((c) => c.id === checkpointId) : undefined;
+    scrubSeq.value = cp ? cp.seq : null;
+  }
+
+  /** Step through the stops: -1 = back in time, +1 = forward. Past the newest is "now". */
+  function scrubBy(delta: number) {
+    const stops = checkpoints.value;
+    if (!stops.length) return;
+    const at = scrubSeq.value === null ? stops.length : stops.findIndex((c) => c.seq === scrubSeq.value);
+    const next = Math.max(0, Math.min(stops.length, at + delta));
+    scrubSeq.value = next === stops.length ? null : stops[next]!.seq;
   }
 
   return {
@@ -128,5 +175,14 @@ export const useLog = defineStore('log', () => {
     debt,
     running,
     pickSession,
+    checkpoints,
+    scrubSeq,
+    scrubbed,
+    view,
+    viewAgents,
+    viewEvents,
+    viewQuestions,
+    scrubTo,
+    scrubBy,
   };
 });

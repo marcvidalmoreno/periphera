@@ -7,6 +7,8 @@
  *   written by 2+ agents  hatched (overlap, before any merge conflict)
  *   the file a waiting agent asks about: the only pulsing tile
  * Presence marks (agent initials) sit on each agent's last-touched file.
+ * focusPaths (Phase 2): the file(s) of the step the river is scrubbed to get
+ * a solid outline, so "which file was that?" is answered where files live.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { hierarchy, treemap, type HierarchyRectangularNode } from 'd3-hierarchy';
@@ -14,8 +16,14 @@ import type { AgentView, PeripheraEvent } from '@periphera/core';
 import type { TreeNode } from '../api';
 
 const props = withDefaults(
-  defineProps<{ tree: TreeNode | null; agents: AgentView[]; events: PeripheraEvent[]; labels?: boolean }>(),
-  { labels: true },
+  defineProps<{
+    tree: TreeNode | null;
+    agents: AgentView[];
+    events: PeripheraEvent[];
+    labels?: boolean;
+    focusPaths?: string[];
+  }>(),
+  { labels: true, focusPaths: () => [] },
 );
 
 const box = ref<HTMLElement | null>(null);
@@ -141,6 +149,9 @@ const presence = computed(() =>
           {{ d.data.name }}
         </text>
       </g>
+      <g v-for="d in leaves.filter((l) => focusPaths.includes(l.data.path))" :key="'focus-' + d.data.path" class="focus">
+        <rect :x="d.x0 - 1" :y="d.y0 - 1" :width="Math.max(0, d.x1 - d.x0 + 2)" :height="Math.max(0, d.y1 - d.y0 + 2)" rx="3" />
+      </g>
       <g v-for="m in presence" :key="m.id" class="presence">
         <circle :cx="m.x" :cy="m.y" r="8" :fill="m.color" />
         <text :x="m.x" :y="m.y + 3.5" text-anchor="middle">{{ m.initial }}</text>
@@ -203,6 +214,12 @@ svg {
 }
 .file-label.fog {
   fill: var(--text-faint);
+}
+.focus rect {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+  pointer-events: none;
 }
 .presence text {
   font-size: 10px;
