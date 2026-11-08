@@ -1,0 +1,5 @@
+# One repo, several packages. pnpm links them together locally, so
+# apps/server and apps/web import @periphera/core straight from source.
+packages:
+  - packages/*
+  - apps/*

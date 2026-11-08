@@ -1,0 +1,16 @@
+{
+  "name": "@periphera/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared, pure TypeScript: domain types, the event schema, the projection reducer and the mock-script player. No Node or browser APIs, so the server and the web app run the exact same code.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

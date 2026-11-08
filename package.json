@@ -1,0 +1,22 @@
+{
+  "name": "periphera",
+  "private": true,
+  "type": "module",
+  "description": "A calm supervision surface for coding agents.",
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c blue,magenta \"pnpm --filter @periphera/server dev\" \"pnpm --filter @periphera/web dev\"",
+    "test": "pnpm test:unit && pnpm test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "concurrently": "^10.0.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}
