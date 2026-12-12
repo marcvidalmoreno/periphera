@@ -4,7 +4,7 @@ A calm supervision surface for coding agents: you see what each agent is doing, 
 
 ![A run waiting for the human: one question, a recommended answer](docs/screenshot.png)
 
-**Live:** none yet (runs locally; agents are a mock)
+**Live:** none yet. It needs a Node server (SQLite, git worktrees, live stream), so it runs locally; agents are a mock.
 
 **Status:** Phase 2 (undo) on top of Phase 1 (walking skeleton) and the `/lab` variants. Runs use a **MockAgent** only, so no tokens are spent.
 
