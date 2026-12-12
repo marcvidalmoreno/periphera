@@ -32,6 +32,10 @@ The first time you run the end-to-end tests, Playwright needs its browser: `npx 
 
 **Runtime data** lives in `.periphera/` (the event log `periphera.db`, plus throwaway demo repos and worktrees). It is gitignored. To start from an empty log, stop `pnpm dev` and run `pnpm reset:data`.
 
+## The static demo
+
+The live link is the same web app built with `pnpm --filter @periphera/web build:demo` (`VITE_STATIC_DEMO=1`). `apps/web/src/demo.ts` answers the app's API calls from `apps/web/public/demo/recording.json`, a real run recorded by `node scripts/record-demo.mjs` against a local server, and releases the recorded events as you act, so the UI is still the same `reduce()` fold over the log. Only the recorded answer, the step 3 revert and the first landing are available; the rest says so in a calm message.
+
 ## Architecture in 10 lines
 
 1. **One event log** (SQLite, append-only; triggers reject UPDATE/DELETE) is the single source of truth.

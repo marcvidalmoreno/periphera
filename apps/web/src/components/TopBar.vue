@@ -106,4 +106,15 @@ a.btn {
 .conn--offline .dot {
   background: var(--critical);
 }
+@media (max-width: 759px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding-block: var(--space-2);
+  }
+  .session select {
+    max-width: 100%;
+  }
+}
 </style>

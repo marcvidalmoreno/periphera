@@ -15,6 +15,7 @@ coverage/
 # Secrets never enter the repo (and agents never see them, see BRIEF §14)
 .env*
 !.env.example
+!.env.demo
 
 # OS / editor noise
 .DS_Store
@@ -24,3 +25,5 @@ Thumbs.db
 
 # End-to-end test data (own server, own log)
 .periphera-e2e/
+.periphera-demo-rec/
+dist-demo/

@@ -25,6 +25,7 @@ import StartRun from '../components/StartRun.vue';
 import CodeMap from '../components/CodeMap.vue';
 import TimeRiver from '../components/TimeRiver.vue';
 import StepPanel from '../components/StepPanel.vue';
+import { STATIC_DEMO } from '../demo';
 import { useLog } from '../stores/log';
 import { useSessionTree } from '../stores/useSessionTree';
 
@@ -151,7 +152,11 @@ watch(
     <main v-else class="empty-wrap">
       <section v-if="log.connection !== 'connecting'" class="empty">
         <h1>Nothing is running</h1>
-        <p class="muted">
+        <p v-if="STATIC_DEMO" class="muted">
+          This is a recording of a real mock run: start it, answer the one question, then look back in time, revert a
+          step and land the result. Each action releases the next recorded steps.
+        </p>
+        <p v-else class="muted">
           Start a mock run to watch agents work. No tokens are spent: a MockAgent replays a recorded run, and the
           files really change in a throwaway copy of the demo app.
         </p>
@@ -286,6 +291,47 @@ watch(
     border-left: 0;
     border-top: 1px solid var(--border);
     max-height: 40vh;
+  }
+}
+/* Phones: one column that scrolls, in reading order (who, where, what changed, when). */
+@media (max-width: 759px) {
+  .shell {
+    height: auto;
+    min-height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .room {
+    display: block;
+  }
+  .upper {
+    display: flex;
+    flex-direction: column;
+  }
+  .centre {
+    padding: var(--space-3) var(--space-4);
+  }
+  .centre-top {
+    height: auto;
+    min-height: 48px;
+  }
+  .centre-head {
+    flex-wrap: wrap;
+  }
+  .centre-head p {
+    white-space: normal;
+  }
+  .map {
+    flex: none;
+    height: 300px;
+  }
+  .side {
+    max-height: none;
+    border-top: 1px solid var(--border);
+  }
+  .drawer-slot {
+    left: 0;
+    width: 100%;
   }
 }
 </style>

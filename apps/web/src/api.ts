@@ -56,9 +56,11 @@ export type LandResult =
   | { status: 'applied'; landId: string; branch: string; commit: string }
   | { status: 'refused'; landId: string; reason: string; files: string[] };
 
+import { demoApi, STATIC_DEMO } from './demo';
+
 const enc = encodeURIComponent;
 
-export const api = {
+const liveApi = {
   scenarios: () => send<Scenario[]>('GET', '/api/scenarios'),
   start: (scenarioId: string, speed: number) =>
     send<{ sessionId: string }>('POST', `/api/scenarios/${scenarioId}/start`, { speed }),
@@ -89,3 +91,6 @@ async function sendResult<T>(method: 'POST', url: string, body: unknown): Promis
   if (res.ok || (res.status === 409 && data.status)) return data as T;
   throw new Error(data.error ?? `${res.status} ${res.statusText}`);
 }
+
+/** In the static demo build the same calls are answered from a recording (demo.ts). */
+export const api: typeof liveApi = STATIC_DEMO ? (demoApi as unknown as typeof liveApi) : liveApi;

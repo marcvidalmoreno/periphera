@@ -6,6 +6,7 @@
 import { onMounted, ref } from 'vue';
 import { api, type Scenario } from '../api';
 import { useLog } from '../stores/log';
+import { STATIC_DEMO } from '../demo';
 
 const props = withDefaults(defineProps<{ only?: string; compact?: boolean }>(), { only: undefined, compact: false });
 const emit = defineEmits<{ started: [sessionId: string] }>();
@@ -57,7 +58,7 @@ async function start(id: string) {
         Start: {{ s.title.toLowerCase() }}
       </button>
     </div>
-    <label class="pace">
+    <label v-if="!STATIC_DEMO" class="pace">
       Pace
       <select v-model.number="pace">
         <option :value="1">Recorded (about 1 min)</option>

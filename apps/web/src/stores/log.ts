@@ -26,6 +26,7 @@ import {
   type ProjectionState,
 } from '@periphera/core';
 import { api } from '../api';
+import { attachDemo, STATIC_DEMO } from '../demo';
 
 export type Connection = 'connecting' | 'live' | 'offline';
 
@@ -72,6 +73,12 @@ export const useLog = defineStore('log', () => {
   }
 
   function connect() {
+    if (STATIC_DEMO) {
+      // No server: the recording feeds the same receive(), one action at a time.
+      attachDemo(receive);
+      connection.value = 'live';
+      return;
+    }
     source?.close();
     connection.value = 'connecting';
     source = new EventSource('/api/stream');
