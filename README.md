@@ -2,6 +2,10 @@
 
 A calm supervision surface for coding agents: you see what each agent is doing, you answer the few questions that need a human, and every fact comes from one append-only event log. A portfolio piece and a research playground for human–AI symbiosis. The why is in [docs/CONCEPT.md](docs/CONCEPT.md) and the contract is in [docs/BRIEF.md](docs/BRIEF.md).
 
+![A run waiting for the human: one question, a recommended answer](docs/screenshot.png)
+
+**Live:** none yet (runs locally; agents are a mock)
+
 **Status:** Phase 2 (undo) on top of Phase 1 (walking skeleton) and the `/lab` variants. Runs use a **MockAgent** only, so no tokens are spent.
 
 ## Run it
