@@ -9,7 +9,7 @@ const api = process.env.PERIPHERA_API ?? 'http://localhost:4317';
 export default defineConfig({
   plugins: [vue()],
   server: {
-    port: 5173,
+    port: 5175,
     strictPort: true,
     proxy: { '/api': { target: api, changeOrigin: true } },
   },

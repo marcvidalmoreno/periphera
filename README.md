@@ -17,7 +17,7 @@ pnpm i
 pnpm dev
 ```
 
-Then open <http://localhost:5173>. The server runs on port 4317 and Vite on 5173 (Vite proxies `/api`).
+Then open <http://localhost:5175>. The server runs on port 4317 and Vite on 5175 (Vite proxies `/api`).
 
 - **Main screen** `/` (the hybrid layout chosen in `/lab`): start a run, watch the rail, answer questions (keys `1`/`2`), open an agent's activity.
 - **Undo:** every agent write leaves a checkpoint. Scrub the time river with `[` and `]` (or click a dot; `Esc` for now), revert a step or a whole file (the app lists the later steps that depend on it first), or press `u` to undo the last step. **Land…** is the only way out of the sandbox, into a branch you pick.
